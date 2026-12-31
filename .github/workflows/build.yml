@@ -14,6 +14,11 @@ permissions:
 env:
   RUST: 1.100.1-x86_64-pc-windows-gnu
 
+# Unlike PowerShell, bash stops at the first command that fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   test:
     runs-on: windows-latest
@@ -21,8 +26,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Rust
         run: |
-          rustup toolchain install $env:RUST --profile minimal --component clippy,rustfmt
-          rustup default $env:RUST
+          rustup toolchain install $RUST --profile minimal --component clippy,rustfmt
+          rustup default $RUST
       - name: Check the format
         run: |
           cargo fmt --check
@@ -46,9 +51,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Rust
         run: |
-          rustup toolchain install $env:RUST --profile minimal
-          rustup default $env:RUST
+          rustup toolchain install $RUST --profile minimal
+          rustup default $RUST
       - name: Compare the tag with the version in the code
+        shell: pwsh
         run: |
           foreach ($file in 'Cargo.toml', 'setup/Cargo.toml') {
             $version = (Select-String -Path $file -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
@@ -62,5 +68,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $title = "NovaGlance " + $env:GITHUB_REF_NAME.TrimStart('v')
-          gh release create $env:GITHUB_REF_NAME dist/NovaGlance-Setup.exe --verify-tag --title $title --notes-file .github/release-notes.md --generate-notes
+          gh release create "$GITHUB_REF_NAME" dist/NovaGlance-Setup.exe --verify-tag \
+            --title "NovaGlance ${GITHUB_REF_NAME#v}" \
+            --notes-file .github/release-notes.md --generate-notes

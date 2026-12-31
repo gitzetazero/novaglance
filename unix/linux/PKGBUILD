@@ -1,0 +1,28 @@
+# Maintainer: gitzetazero <218165842+gitzetazero@users.noreply.github.com>
+# package.sh fills in the version and the checksum.
+pkgname=novaglance-bin
+pkgver=VERSION
+pkgrel=1
+pkgdesc='Arctis Nova 5 battery and settings in the tray'
+arch=('x86_64')
+url='https://github.com/gitzetazero/novaglance'
+license=('MIT')
+provides=('novaglance')
+conflicts=('novaglance')
+optdepends=('pipewire-audio: sounds'
+            'libpulse: sounds without PipeWire'
+            'alsa-utils: sounds without either'
+            'gnome-shell-extension-appindicator: the icon on GNOME')
+options=('!strip' '!debug')
+install=novaglance.install
+source=("novaglance-$pkgver.tar.gz::$url/releases/download/v$pkgver/novaglance-linux-x86_64.tar.gz")
+sha256sums=('CHECKSUM')
+
+package() {
+    cd novaglance
+    install -Dm755 novaglance "$pkgdir/usr/bin/novaglance"
+    install -Dm644 novaglance.desktop "$pkgdir/usr/share/applications/novaglance.desktop"
+    install -Dm644 novaglance.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/novaglance.svg"
+    install -Dm644 70-novaglance.rules "$pkgdir/usr/lib/udev/rules.d/70-novaglance.rules"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

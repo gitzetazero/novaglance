@@ -111,7 +111,7 @@ Measured on one Windows 11 PC, release build:
 
 | | CPU | Private memory | GPU |
 |---|---|---|---|
-| In the tray | 0.002% of one core | 1.5 MB, about 2 MB once the panel has been open | None |
+| In the tray | 0.002% of one core | 1.5 MB, up to 2.3 MB once the panel has been open | None |
 
 On Windows it is one thread that sleeps between checks, one every 10 seconds. Without the
 dongle it does not check at all. The panel and popups exist only while open, and

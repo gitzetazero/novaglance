@@ -55,7 +55,10 @@ class Headset:
     def read(self, file, _, number):
         if self.files.get(number) != file:
             return False
-        event = os.read(file, 4380)
+        try:
+            event = os.read(file, 4380)
+        except BlockingIOError:
+            return True
         if struct.unpack_from("<I", event)[0] == UHID_OUTPUT:
             size, = struct.unpack_from("<H", event, 4 + 4096)
             self.asked(event[4:4 + size])
@@ -225,7 +228,9 @@ def main():
         until("unplugging pops up", lambda: popups.shown[-1] ==
               ("Headset disconnected", "Dongle not plugged in", 1), 15)
         headset.plug_in()
-        until("it comes back", lambda: popups.shown[-2][0] == "Headset connected", 15)
+        # The low battery was already announced.
+        until("it comes back", lambda: popups.shown[-1] ==
+              ("Headset connected", "15% left", 1), 15)
 
         click("Español")
         until("the language changes", says("Nova 5: 15% · Con batería"))

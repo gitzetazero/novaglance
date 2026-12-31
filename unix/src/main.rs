@@ -54,9 +54,11 @@ mod system;
 mod system;
 #[cfg(target_os = "linux")]
 #[path = "usb_linux.rs"]
+#[cfg_attr(feature = "fake", allow(dead_code))]
 mod usb;
 #[cfg(target_os = "macos")]
 #[path = "usb_macos.rs"]
+#[cfg_attr(feature = "fake", allow(dead_code))]
 mod usb;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]

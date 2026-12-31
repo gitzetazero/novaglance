@@ -122,6 +122,7 @@ mod tests {
         assert_eq!(ALL[0].tag, "en");
         let tags: std::collections::HashSet<_> = ALL.iter().map(|l| l.tag).collect();
         assert_eq!(tags.len(), ALL.len());
+        #[cfg(windows)]
         assert!(ALL[of_windows()].words.quit.len() > 1);
     }
 }

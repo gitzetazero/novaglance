@@ -2,7 +2,8 @@
 
 <h1 align="center">NovaGlance</h1>
 
-A tiny Windows tray app for the SteelSeries Arctis Nova 5. See the battery,
+A tiny tray app for the SteelSeries Arctis Nova 5, on Windows, Linux and macOS.
+See the battery,
 change the headset's settings, and get told when to charge it, without
 SteelSeries GG.
 
@@ -30,33 +31,72 @@ Bluetooth.
   stopped, 80% reached, fully charged, and headset connected or disconnected.
 - **A sound for every option.** Range, Speed, each light level and each slider
   step all sound different.
-- **40 languages.** It starts in the language of Windows. Change it with the gear
-  button.
+- **40 languages.** It starts in the language of your system, and you can change
+  it at any time.
 - **Measured battery life:** how long a full charge lasts, worked out from the
   drain the app has watched. The headset reports no battery health, so the app
   does not show one.
 
 ![The popups](docs/popups.png)
 
+On Linux and macOS there is no panel: the same settings are in the menu of the
+tray icon, and the popups use the system's own style on Linux.
+
 ## Install
 
-Download `NovaGlance-Setup.exe` from the
-[latest release](https://github.com/gitzetazero/novaglance/releases/latest) and
-open it. It needs no administrator rights. The file is not signed, so Windows
-may warn you before it opens.
+Everything is in the
+[latest release](https://github.com/gitzetazero/novaglance/releases/latest).
+None of the files are signed with a paid certificate, so Windows and macOS may
+warn you before they open.
+
+### Windows
+
+Open `NovaGlance-Setup.exe`. It needs no administrator rights.
 
 ![The setup wizard](docs/setup.png)
 
 The wizard asks for your language, your headset and whether to start with
 Windows. You can change the language and the start with Windows later, with the
-gear button. Remove the app under *Installed apps* in
-Windows' settings.
+gear button. Remove the app under *Installed apps* in Windows' settings.
 
 Windows 11 may hide the icon at first. Click the arrow next to the clock and
 drag the headset out.
 
 To quit, right-click the icon. While the headset is off there is no icon; start
 the program again to open the panel, which then has a Quit button.
+
+### Linux
+
+For 64-bit PCs. On Debian, Ubuntu and their relatives:
+
+```
+sudo apt install ./novaglance_amd64.deb
+```
+
+Elsewhere, unpack `novaglance-linux-x86_64.tar.gz` and run
+`sudo ./install.sh` in its folder (`sudo ./install.sh --remove` removes it
+again). Both add a system rule that lets you use the dongle without being root.
+
+GNOME shows tray icons only with the
+[AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/),
+which Ubuntu already has. The sounds need `pw-play`, `paplay` or `aplay`; most
+systems have one.
+
+### macOS
+
+Needs macOS 11 or later, on Apple or Intel chips. Unzip
+`NovaGlance-macOS.zip` and move NovaGlance to Applications. The first time,
+macOS blocks it; allow it under *System Settings › Privacy & Security*.
+
+### On both
+
+Starting at login is off until you switch it on in the menu. While the headset
+is off there is no icon, so to quit then, run `pkill novaglance`.
+
+**These two versions have not been tried with a real headset yet.** GitHub tests
+them on every change: on Linux with a pretend USB headset, on macOS only with a
+pretend one inside the program. Please
+[report](https://github.com/gitzetazero/novaglance/issues) how it goes.
 
 ## Charging
 
@@ -71,9 +111,9 @@ Measured on one Windows 11 PC, release build:
 
 | | CPU | Private memory | GPU |
 |---|---|---|---|
-| In the tray | 0.002% of one core | 1.5 MB, about 3 MB once the panel has been open | None |
+| In the tray | 0.002% of one core | 1.5 MB, about 2 MB once the panel has been open | None |
 
-It is one thread that sleeps between checks, one every 10 seconds. Without the
+On Windows it is one thread that sleeps between checks, one every 10 seconds. Without the
 dongle it does not check at all. The panel and popups exist only while open, and
 animations follow Windows' "Animation effects" setting.
 
@@ -88,8 +128,9 @@ them, so the sounds are there as a backup.
 ## Privacy
 
 No network access, and the app never opens the microphone. It stores the battery
-life measurement and your language, in the registry under
-`HKEY_CURRENT_USER\Software\NovaGlance`.
+life measurement and your language: on Windows in the registry under
+`HKEY_CURRENT_USER\Software\NovaGlance`, on Linux in `~/.config/novaglance`, and
+on macOS in `~/Library/Application Support/NovaGlance`.
 
 ## Languages
 
@@ -99,27 +140,29 @@ build, and a test checks that every text fits.
 
 ## Development
 
-You need [Rust](https://rustup.rs) on Windows.
+You need [Rust](https://rustup.rs). The Windows app is in `src`, its wizard in
+`setup`, and the program for Linux and macOS in `unix`.
 
 ```
 cargo build --release                                      # the app alone
 cargo run --manifest-path setup/Cargo.toml --bin pack      # dist/NovaGlance-Setup.exe
 cargo test
 cargo test --manifest-path setup/Cargo.toml
+cargo test --manifest-path unix/Cargo.toml
 cargo clippy --release -- -D warnings
 cargo test plays_on_this_pc -- --ignored   # plays every sound
 ```
 
-GitHub tests every change. To publish a version, set it in `Cargo.toml` and
-`setup/Cargo.toml`, run `cargo test` in both folders so that the lock files
-follow, commit, and push a tag:
+GitHub tests every change. To publish a version, set it in `Cargo.toml`,
+`setup/Cargo.toml` and `unix/Cargo.toml`, run `cargo test` in all three folders so
+that the lock files follow, commit, and push a tag:
 
 ```
-git tag v0.1.2
-git push origin main v0.1.2
+git tag v0.2.0
+git push origin main v0.2.0
 ```
 
-GitHub then builds the installer and adds it to a new release.
+GitHub then builds everything and adds it to a new release.
 
 The USB protocol is described in [docs/protocol.md](docs/protocol.md).
 

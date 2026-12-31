@@ -266,7 +266,11 @@ def main():
                   if l.startswith(("Rss", "Private_Dirty"))]
         print("memory:", *" ".join(memory).split())
 
-        click("Salir")
+        try:
+            click("Salir")
+        except AssertionError as gone:
+            # It may be gone before it answers.
+            assert "without replying" in str(gone), gone
         until("it quits", lambda: program.poll() == 0)
     finally:
         program.kill()

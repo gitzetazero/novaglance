@@ -113,6 +113,10 @@ Measured on one Windows 11 PC, release build:
 |---|---|---|---|
 | In the tray | 0.002% of one core | 1.5 MB, up to 2.3 MB once the panel has been open | None |
 
+On Linux, a run of 30 seconds in the tray took no measurable CPU time and 2 MB of
+memory. On macOS it takes about 45 MB, nearly all of it the system's own window
+libraries.
+
 On Windows it is one thread that sleeps between checks, one every 10 seconds. Without the
 dongle it does not check at all. The panel and popups exist only while open, and
 animations follow Windows' "Animation effects" setting.

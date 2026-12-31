@@ -110,6 +110,17 @@ cargo clippy --release -- -D warnings
 cargo test plays_on_this_pc -- --ignored   # plays every sound
 ```
 
+GitHub tests every change. To publish a version, set it in `Cargo.toml` and
+`setup/Cargo.toml`, run `cargo test` in both folders so that the lock files
+follow, commit, and push a tag:
+
+```
+git tag v0.1.2
+git push origin main v0.1.2
+```
+
+GitHub then builds the installer and adds it to a new release.
+
 The USB protocol and design notes are in
 [docs/superpowers/specs](docs/superpowers/specs/2026-12-31-novaglance-design.md).
 

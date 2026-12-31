@@ -1,0 +1,66 @@
+name: Build
+
+# Every change is tested. A version tag such as v0.1.2 is also built and
+# published as a release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  RUST: 1.100.1-x86_64-pc-windows-gnu
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        run: |
+          rustup toolchain install $env:RUST --profile minimal --component clippy,rustfmt
+          rustup default $env:RUST
+      - name: Check the format
+        run: |
+          cargo fmt --check
+          cargo fmt --check --manifest-path setup/Cargo.toml
+      - name: Lint
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path setup/Cargo.toml --all-targets -- -D warnings
+      - name: Test
+        run: |
+          cargo test --locked
+          cargo test --locked --manifest-path setup/Cargo.toml
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        run: |
+          rustup toolchain install $env:RUST --profile minimal
+          rustup default $env:RUST
+      - name: Compare the tag with the version in the code
+        run: |
+          foreach ($file in 'Cargo.toml', 'setup/Cargo.toml') {
+            $version = (Select-String -Path $file -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+            if ("v$version" -ne $env:GITHUB_REF_NAME) {
+              throw "$file says $version, but the tag is $env:GITHUB_REF_NAME"
+            }
+          }
+      - name: Build the installer
+        run: cargo run --locked --manifest-path setup/Cargo.toml --bin pack
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $title = "NovaGlance " + $env:GITHUB_REF_NAME.TrimStart('v')
+          gh release create $env:GITHUB_REF_NAME dist/NovaGlance-Setup.exe --verify-tag --title $title --notes-file .github/release-notes.md --generate-notes

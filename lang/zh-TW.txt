@@ -63,6 +63,7 @@ startup = 隨 Windows 啟動
 [setup]
 tagline = Arctis Nova 5 的電量和設定，就在時鐘旁邊
 choose = 選擇語言
+choose_headset = 選擇您的耳機
 next = 繼續
 back = 返回
 startup_tip = 不錯過低電量提醒

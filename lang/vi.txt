@@ -62,6 +62,7 @@ startup = Khởi động cùng Windows
 [setup]
 tagline = Pin và cài đặt của Arctis Nova 5, ngay cạnh đồng hồ
 choose = Chọn ngôn ngữ
+choose_headset = Chọn tai nghe của bạn
 next = Tiếp tục
 back = Quay lại
 startup_tip = Để không bao giờ bỏ lỡ khi pin yếu

@@ -63,6 +63,7 @@ startup = הפעלה עם Windows
 [setup]
 tagline = הסוללה וההגדרות של Arctis Nova 5, ממש ליד השעון
 choose = בחירת שפה
+choose_headset = בחירת האוזניות
 next = המשך
 back = חזרה
 startup_tip = כדי לא לפספס סוללה חלשה

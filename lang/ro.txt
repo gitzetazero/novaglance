@@ -62,6 +62,7 @@ startup = Pornește cu Windows
 [setup]
 tagline = Bateria și setările căștilor tale Arctis Nova 5, lângă ceas
 choose = Alege limba
+choose_headset = Alege-ți căștile
 next = Continuă
 back = Înapoi
 startup_tip = Ca să nu ratezi bateria descărcată

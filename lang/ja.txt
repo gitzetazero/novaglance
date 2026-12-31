@@ -63,6 +63,7 @@ startup = Windowsと同時に起動
 [setup]
 tagline = Arctis Nova 5のバッテリーと設定を、時計のすぐ横に
 choose = 言語を選択
+choose_headset = ヘッドセットを選択
 next = 続ける
 back = 戻る
 startup_tip = 電池残量の低下を見逃しません

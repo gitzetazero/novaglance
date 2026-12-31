@@ -62,6 +62,7 @@ startup = Inicia amb Windows
 [setup]
 tagline = La bateria i els ajustos dels teus Arctis Nova 5, al costat del rellotge
 choose = Tria l'idioma
+choose_headset = Tria els teus auriculars
 next = Continua
 back = Enrere
 startup_tip = Per saber sempre quan queda poca bateria

@@ -62,6 +62,7 @@ startup = Käivita koos Windowsiga
 [setup]
 tagline = Sinu Arctis Nova 5 aku ja sätted otse kella kõrval
 choose = Vali keel
+choose_headset = Vali oma peakomplekt
 next = Jätka
 back = Tagasi
 startup_tip = Et sa ei maga maha tühja akut

@@ -62,6 +62,7 @@ startup = Запускати з Windows
 [setup]
 tagline = Заряд і налаштування ваших Arctis Nova 5 поруч із годинником
 choose = Виберіть мову
+choose_headset = Виберіть свою гарнітуру
 next = Далі
 back = Назад
 startup_tip = Щоб не пропустити низький заряд

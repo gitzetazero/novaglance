@@ -62,6 +62,7 @@ startup = Käynnistä Windowsin mukana
 [setup]
 tagline = Arctis Nova 5 -kuulokkeidesi akku ja asetukset kellon vieressä
 choose = Valitse kieli
+choose_headset = Valitse kuulokkeesi
 next = Jatka
 back = Takaisin
 startup_tip = Näin huomaat aina, kun akku on vähissä

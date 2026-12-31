@@ -25,7 +25,7 @@ use crate::canvas::{Rect, mix};
 use crate::install::{Choices, Place, wide};
 use crate::lang;
 use crate::logo::{self, Logo};
-use crate::paint::{self, Align, Font, Picture, Scheme, font};
+use crate::paint::{self, Align, Font, Photo, Picture, Scheme, font};
 
 const WIDTH: f32 = 860.0;
 const HEIGHT: f32 = 600.0;
@@ -43,11 +43,22 @@ const COLUMNS: usize = 4;
 /// Installing takes a blink; the bar takes long enough to be seen.
 const WORK_MS: u32 = 1_600;
 
+/// The headsets that NovaGlance works with and was tested on. The app finds the
+/// connected one by itself, so the choice need not be stored.
+static MODELS: &[(&str, Photo)] = &[(
+    "Arctis Nova 5",
+    Photo::new(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/headset-small.bin"
+    ))),
+)];
+
 static HEADSET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/headset-large.bin"));
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Page {
     Language,
+    Headset,
     Options,
     Working,
     Done,
@@ -60,6 +71,7 @@ enum Page {
 enum Target {
     Exit,
     Language(usize),
+    Model(usize),
     Startup,
     Desktop,
     Main,
@@ -74,6 +86,8 @@ struct Wizard {
     entry: Motion,
     from: f32,
     language: usize,
+    /// Which of `MODELS`.
+    model: usize,
     startup: bool,
     desktop: bool,
     startup_knob: Motion,
@@ -98,10 +112,15 @@ fn language_place(index: usize) -> Rect {
     Rect::new(left, 112.0 + line as f32 * 40.0, 114.0, 36.0)
 }
 
+fn model_place(index: usize) -> Rect {
+    Rect::new(LEFT, 116.0 + index as f32 * 128.0, WIDE, 116.0)
+}
+
 fn place_of(target: Target) -> Rect {
     match target {
         Target::Exit => EXIT,
         Target::Language(index) => language_place(index),
+        Target::Model(index) => model_place(index),
         Target::Startup => STARTUP,
         Target::Desktop => DESKTOP,
         Target::Main => MAIN,
@@ -132,6 +151,7 @@ impl Wizard {
             entry,
             from: 1.0,
             language,
+            model: 0,
             startup: true,
             desktop: false,
             startup_knob: Motion::still(1.0),
@@ -150,6 +170,7 @@ impl Wizard {
     fn targets(&self) -> Vec<Target> {
         let mut all: Vec<Target> = match self.page {
             Page::Language => (0..lang::ALL.len()).map(Target::Language).collect(),
+            Page::Headset => (0..MODELS.len()).map(Target::Model).collect(),
             Page::Options => vec![Target::Startup, Target::Desktop],
             _ => vec![],
         };
@@ -170,6 +191,7 @@ impl Wizard {
         let w = lang::words();
         match self.page {
             Page::Language => (Some(w.next), None),
+            Page::Headset => (Some(w.next), Some(w.back)),
             Page::Options => (Some(w.install), Some(w.back)),
             Page::Working => (None, None),
             Page::Done => (Some(w.launch), Some(w.close)),
@@ -246,6 +268,7 @@ impl Wizard {
                 self.language = index;
                 lang::choose(index);
             }
+            (Target::Model(index), _) => self.model = index,
             (Target::Startup, _) => {
                 self.startup = !self.startup;
                 self.startup_knob.aim(self.startup as u8 as f32, now, ms);
@@ -254,13 +277,15 @@ impl Wizard {
                 self.desktop = !self.desktop;
                 self.desktop_knob.aim(self.desktop as u8 as f32, now, ms);
             }
-            (Target::Main, Page::Language) => self.turn_to(Page::Options, 1.0),
+            (Target::Main, Page::Language) => self.turn_to(Page::Headset, 1.0),
+            (Target::Main, Page::Headset) => self.turn_to(Page::Options, 1.0),
+            (Target::Second, Page::Headset) => self.turn_to(Page::Language, -1.0),
             (Target::Main, Page::Options | Page::Failed | Page::AskRemove) => self.start_work(),
             (Target::Main, Page::Done) => {
                 let _ = Command::new(self.place.program()).spawn();
                 return true;
             }
-            (Target::Second, Page::Options) => self.turn_to(Page::Language, -1.0),
+            (Target::Second, Page::Options) => self.turn_to(Page::Headset, -1.0),
             (Target::Main | Target::Second, Page::Working) => {}
             (Target::Main | Target::Second, _) => return true,
         }
@@ -439,6 +464,28 @@ fn draw(p: &mut Picture, c: &Scheme, w: &mut Wizard, now: u64) {
                     ink(color),
                     false,
                 );
+            }
+        }
+        Page::Headset => {
+            heading(p, words.choose_headset);
+            for (index, (name, photo)) in MODELS.iter().enumerate() {
+                let r = model_place(index);
+                let chosen = index == w.model;
+                let (back, front) = if chosen {
+                    (c.primary_container, c.on_primary_container)
+                } else {
+                    (c.container, c.on_surface)
+                };
+                let lit = glow(Target::Model(index)) * 0.4;
+                p.shape(r, 28.0, ink(mix(back, c.track, lit)));
+                p.photo(Rect::new(r.x + 20.0, r.y + 10.0, 96.0, 96.0), photo, entry);
+                let line = Rect::new(r.x + 136.0, r.y, 250.0, r.h);
+                text(p, name, line, font(20.0, 600), left, ink(front), false);
+                if chosen {
+                    let mark = Rect::new(r.x + r.w - 56.0, r.y + 42.0, 32.0, 32.0);
+                    p.shape(mark, 16.0, ink(c.primary));
+                    p.turned_icon(0xE73E, mark, 15.0, 0.0, ink(c.surface));
+                }
             }
         }
         Page::Options => {
@@ -832,8 +879,9 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    const PAGES: [Page; 7] = [
+    const PAGES: [Page; 8] = [
         Page::Language,
+        Page::Headset,
         Page::Options,
         Page::Working,
         Page::Done,
@@ -879,6 +927,9 @@ mod tests {
         let mut w = wizard(Page::Language);
         assert!(w.startup && !w.desktop);
         assert!(!w.key(VK_RETURN, false));
+        assert_eq!(w.page, Page::Headset);
+        assert_eq!(MODELS[w.model].0, "Arctis Nova 5");
+        w.key(VK_RETURN, false);
         assert_eq!(w.page, Page::Options);
         // The first press goes to the first option.
         w.key(VK_TAB, false);
@@ -888,7 +939,7 @@ mod tests {
         assert!(!w.startup && w.desktop);
         w.key(VK_TAB, false);
         w.key(VK_SPACE, false);
-        assert_eq!(w.page, Page::Language);
+        assert_eq!(w.page, Page::Headset);
         assert!(w.key(VK_ESCAPE, false));
         w.page = Page::Working;
         assert!(!w.key(VK_ESCAPE, false), "never closes half-way");

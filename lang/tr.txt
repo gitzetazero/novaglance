@@ -62,6 +62,7 @@ startup = Windows ile başlat
 [setup]
 tagline = Arctis Nova 5'inin pili ve ayarları, saatin hemen yanında
 choose = Dilini seç
+choose_headset = Kulaklığını seç
 next = Devam
 back = Geri
 startup_tip = Azalan pili hiç kaçırmaman için

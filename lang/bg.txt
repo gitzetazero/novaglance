@@ -62,6 +62,7 @@ startup = Стартиране с Windows
 [setup]
 tagline = Батерията и настройките на вашите Arctis Nova 5 до часовника
 choose = Изберете език
+choose_headset = Изберете вашите слушалки
 next = Напред
 back = Назад
 startup_tip = За да не пропуснете слаба батерия

@@ -62,6 +62,7 @@ startup = Starten met Windows
 [setup]
 tagline = De batterij en instellingen van je Arctis Nova 5, naast de klok
 choose = Kies je taal
+choose_headset = Kies je headset
 next = Doorgaan
 back = Terug
 startup_tip = Zo mis je nooit een lege batterij

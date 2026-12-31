@@ -62,6 +62,7 @@ startup = Indítás a Windowszal
 [setup]
 tagline = Az Arctis Nova 5 töltöttsége és beállításai az óra mellett
 choose = Válassz nyelvet
+choose_headset = Válaszd ki a fejhallgatódat
 next = Tovább
 back = Vissza
 startup_tip = Hogy ne maradj le a merülő akkuról

@@ -62,6 +62,7 @@ startup = Startēt kopā ar Windows
 [setup]
 tagline = Tavu Arctis Nova 5 akumulators un iestatījumi blakus pulkstenim
 choose = Izvēlies valodu
+choose_headset = Izvēlies savas austiņas
 next = Turpināt
 back = Atpakaļ
 startup_tip = Lai nepalaistu garām zemu akumulatoru

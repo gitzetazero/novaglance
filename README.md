@@ -47,8 +47,9 @@ may warn you before it opens.
 
 ![The setup wizard](docs/setup.png)
 
-The wizard asks for your language and whether to start with Windows. You can
-change both later with the gear button. Remove the app under *Installed apps* in
+The wizard asks for your language, your headset and whether to start with
+Windows. You can change the language and the start with Windows later, with the
+gear button. Remove the app under *Installed apps* in
 Windows' settings.
 
 Windows 11 may hide the icon at first. Click the arrow next to the clock and

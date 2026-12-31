@@ -62,6 +62,7 @@ startup = Magsimula kasabay ng Windows
 [setup]
 tagline = Baterya at mga setting ng Arctis Nova 5 mo, katabi ng orasan
 choose = Piliin ang wika mo
+choose_headset = Piliin ang headset mo
 next = Magpatuloy
 back = Bumalik
 startup_tip = Para hindi mo makaligtaan ang mababang baterya

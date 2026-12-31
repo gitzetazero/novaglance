@@ -62,6 +62,7 @@ startup = Mit Windows starten
 [setup]
 tagline = Akku und Einstellungen deines Arctis Nova 5, direkt neben der Uhr
 choose = Wähle deine Sprache
+choose_headset = Wähle dein Headset
 next = Weiter
 back = Zurück
 startup_tip = Damit du keinen schwachen Akku verpasst

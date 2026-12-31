@@ -62,6 +62,7 @@ startup = Εκκίνηση με τα Windows
 [setup]
 tagline = Η μπαταρία και οι ρυθμίσεις των Arctis Nova 5, δίπλα στο ρολόι
 choose = Επιλέξτε γλώσσα
+choose_headset = Επιλέξτε τα ακουστικά σας
 next = Συνέχεια
 back = Πίσω
 startup_tip = Για να μη χάσετε ποτέ μια χαμηλή μπαταρία

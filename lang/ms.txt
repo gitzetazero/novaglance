@@ -62,6 +62,7 @@ startup = Mula bersama Windows
 [setup]
 tagline = Bateri dan tetapan Arctis Nova 5 anda, di sebelah jam
 choose = Pilih bahasa anda
+choose_headset = Pilih set kepala anda
 next = Teruskan
 back = Kembali
 startup_tip = Supaya anda tidak terlepas bateri lemah

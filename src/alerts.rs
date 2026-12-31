@@ -1,0 +1,185 @@
+//! Decides what is worth a notification.
+
+use crate::protocol::{Power, Radio};
+use crate::session::Link;
+
+pub const LOW: u8 = 20;
+const LOW_AGAIN_ABOVE: u8 = 25;
+/// Stopping here is easier on the battery than always charging fully.
+pub const ENOUGH: u8 = 80;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Notice {
+    Connected(u8),
+    Away(Link),
+    Low(u8),
+    Charging(u8),
+    Unplugged(u8),
+    Enough(u8),
+    Full,
+}
+
+/// Remembers what was already said, so nothing is said twice.
+#[derive(Clone, Copy)]
+pub struct Alerts {
+    /// `None` until the headset has been seen once.
+    plugged_in: Option<bool>,
+    low: bool,
+    enough: bool,
+    full: bool,
+}
+
+impl Alerts {
+    pub const fn new() -> Self {
+        Alerts {
+            plugged_in: None,
+            low: false,
+            enough: false,
+            full: false,
+        }
+    }
+
+    /// Takes the latest state and returns the one thing to say about it.
+    pub fn update(&mut self, link: Link) -> Option<Notice> {
+        let Link::Dongle(Radio::Connected { battery, power }) = link else {
+            return None;
+        };
+        let plugged_in = match power {
+            Power::Charging | Power::PluggedIn => true,
+            Power::Battery => false,
+            Power::Unknown => self.plugged_in.unwrap_or(false),
+        };
+        let before = self.plugged_in.replace(plugged_in);
+
+        if plugged_in {
+            self.low = false;
+            let started = before == Some(false);
+            if battery == 100 && !self.full {
+                (self.full, self.enough) = (true, true);
+                return Some(Notice::Full);
+            }
+            if battery >= ENOUGH && !self.enough {
+                self.enough = true;
+                // Plugging in above 80% is a choice; no need to argue.
+                if !started {
+                    return Some(Notice::Enough(battery));
+                }
+            }
+            return started.then_some(Notice::Charging(battery));
+        }
+
+        (self.enough, self.full) = (false, false);
+        if battery > LOW_AGAIN_ABOVE {
+            self.low = false;
+        }
+        if battery <= LOW && !self.low {
+            self.low = true;
+            return Some(Notice::Low(battery));
+        }
+        (before == Some(true)).then_some(Notice::Unplugged(battery))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Power::{Battery, Charging, PluggedIn, Unknown};
+
+    /// Feeds a series of readings; returns what was said at each.
+    fn say(readings: &[(u8, Power)]) -> Vec<Option<Notice>> {
+        let mut alerts = Alerts::new();
+        readings
+            .iter()
+            .map(|&(battery, power)| {
+                alerts.update(Link::Dongle(Radio::Connected { battery, power }))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn low_is_said_once_while_wobbling() {
+        let said = say(&[21, 20, 19, 21, 20].map(|b| (b, Battery)));
+        assert_eq!(said, [None, Some(Notice::Low(20)), None, None, None]);
+    }
+
+    #[test]
+    fn recovering_allows_another_low() {
+        let said = say(&[(20, Battery), (26, Battery), (20, Battery)]);
+        assert_eq!(said, [Some(Notice::Low(20)), None, Some(Notice::Low(20))]);
+    }
+
+    #[test]
+    fn a_whole_charge() {
+        let said = say(&[
+            (30, Battery),
+            (30, Charging),
+            (79, Charging),
+            (80, Charging),
+            (81, Charging),
+            (100, Charging),
+            (100, PluggedIn),
+            (100, Battery),
+        ]);
+        let want = [
+            None,
+            Some(Notice::Charging(30)),
+            None,
+            Some(Notice::Enough(80)),
+            None,
+            Some(Notice::Full),
+            None,
+            Some(Notice::Unplugged(100)),
+        ];
+        assert_eq!(said, want);
+    }
+
+    #[test]
+    fn eighty_is_said_even_if_the_exact_reading_was_missed() {
+        let said = say(&[(70, Battery), (71, Charging), (84, Charging)]);
+        assert_eq!(said[2], Some(Notice::Enough(84)));
+    }
+
+    #[test]
+    fn plugging_in_above_eighty_is_not_argued_with() {
+        let said = say(&[(90, Battery), (90, Charging), (91, Charging)]);
+        assert_eq!(said, [None, Some(Notice::Charging(90)), None]);
+    }
+
+    #[test]
+    fn starting_the_app_while_charging_is_not_news() {
+        assert_eq!(say(&[(50, Charging), (51, Charging)]), [None, None]);
+        assert_eq!(say(&[(85, Charging)]), [Some(Notice::Enough(85))]);
+    }
+
+    #[test]
+    fn every_charge_gets_its_own_messages() {
+        let once = [(50, Battery), (50, Charging), (80, Charging), (80, Battery)];
+        let said = say(&[once, once].concat());
+        assert_eq!(said[2], said[6]);
+        assert_eq!(said[6], Some(Notice::Enough(80)));
+    }
+
+    #[test]
+    fn unplugging_while_low_says_low() {
+        let said = say(&[(10, Charging), (10, Battery)]);
+        assert_eq!(said, [None, Some(Notice::Low(10))]);
+    }
+
+    #[test]
+    fn an_unknown_power_state_is_not_a_change() {
+        let said = say(&[(50, Charging), (50, Unknown), (50, Charging)]);
+        assert_eq!(said, [None; 3]);
+    }
+
+    #[test]
+    fn switching_the_headset_off_and_on_repeats_nothing() {
+        let mut alerts = Alerts::new();
+        let low = Link::Dongle(Radio::Connected {
+            battery: 15,
+            power: Battery,
+        });
+        assert_eq!(alerts.update(low), Some(Notice::Low(15)));
+        assert_eq!(alerts.update(Link::Dongle(Radio::HeadsetOff)), None);
+        assert_eq!(alerts.update(low), None);
+    }
+}

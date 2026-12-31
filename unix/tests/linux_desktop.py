@@ -159,11 +159,11 @@ def main():
         while not answer and time.time() < end:
             loop.iteration(False)
         assert answer and isinstance(answer[0], tuple), answer
-        return answer[0][0] if answer[0] else None
+        return answer[0]
 
     def icon(name):
         return ask("/StatusNotifierItem", "org.freedesktop.DBus.Properties",
-                   "Get", "org.kde.StatusNotifierItem", name)
+                   "Get", "org.kde.StatusNotifierItem", name)[0]
 
     def menu():
         """Every entry as (number, text, properties), submenus included."""
@@ -172,9 +172,9 @@ def main():
             yield int(number), str(properties.get("label", "")), properties
             for child in children:
                 yield from walk(child)
-        layout = ask("/MenuBar", "com.canonical.dbusmenu", "GetLayout",
+        _, layout = ask("/MenuBar", "com.canonical.dbusmenu", "GetLayout",
                      dbus.Int32(0), dbus.Int32(-1), dbus.Array([], "s"))
-        return list(walk(layout) if len(layout) == 3 else walk(layout[1]))
+        return list(walk(layout))
 
     def click(text, after=""):
         entries = menu()
@@ -229,7 +229,7 @@ def main():
 
         click("Español")
         until("the language changes", says("Nova 5: 15% · Con batería"))
-        click("Start at login" if says("Start at login")() else "Iniciar al abrir sesión")
+        click("Iniciar al abrir sesión")
         entry = os.path.join(home, "autostart/novaglance.desktop")
         until("it starts at login", lambda: os.path.exists(entry))
         print(open(entry).read())

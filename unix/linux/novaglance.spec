@@ -18,11 +18,11 @@ Shows the headset's battery, changes its settings and tells you when to charge
 it. Not affiliated with SteelSeries.
 
 %install
-install -Dm755 %{files}/novaglance %{buildroot}/usr/bin/novaglance
-install -Dm644 %{files}/novaglance.desktop %{buildroot}/usr/share/applications/novaglance.desktop
-install -Dm644 %{files}/novaglance.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/novaglance.svg
-install -Dm644 %{files}/70-novaglance.rules %{buildroot}/usr/lib/udev/rules.d/70-novaglance.rules
-install -Dm644 %{files}/LICENSE %{buildroot}/usr/share/licenses/novaglance/LICENSE
+install -Dm755 %{ready}/novaglance %{buildroot}/usr/bin/novaglance
+install -Dm644 %{ready}/novaglance.desktop %{buildroot}/usr/share/applications/novaglance.desktop
+install -Dm644 %{ready}/novaglance.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/novaglance.svg
+install -Dm644 %{ready}/70-novaglance.rules %{buildroot}/usr/lib/udev/rules.d/70-novaglance.rules
+install -Dm644 %{ready}/LICENSE %{buildroot}/usr/share/licenses/novaglance/LICENSE
 
 %post
 if [ -d /run/udev ]; then

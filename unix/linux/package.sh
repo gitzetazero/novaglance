@@ -53,7 +53,7 @@ chmod 755 "$deb/DEBIAN/postinst"
 dpkg-deb -Zxz --root-owner-group --build "$deb" "$root/dist/novaglance_amd64.deb"
 
 rpmbuild -bb --quiet --target x86_64 --define "_topdir $work/rpm" --define "version $version" \
-    --define "files $folder" "$here/novaglance.spec"
+    --define "ready $folder" "$here/novaglance.spec"
 cp "$work"/rpm/RPMS/x86_64/novaglance-*.rpm "$root/dist/novaglance-x86_64.rpm"
 
 arch=$work/arch

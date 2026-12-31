@@ -67,20 +67,30 @@ the program again to open the panel, which then has a Quit button.
 
 ### Linux
 
-For 64-bit PCs. On Debian, Ubuntu and their relatives:
+For 64-bit PCs. Download the file for your distribution, then run the command in
+the folder it is in:
 
-```
-sudo apt install ./novaglance_amd64.deb
-```
+| Distribution | Command |
+|---|---|
+| **Arch**, **CachyOS**, **Manjaro**, EndeavourOS, Omarchy | `sudo pacman -U novaglance-x86_64.pkg.tar.zst` |
+| **Ubuntu**, **Debian**, **Linux Mint**, MX Linux, Pop!_OS, Zorin OS, AnduinOS, PikaOS | `sudo apt install ./novaglance_amd64.deb` |
+| **Fedora**, Nobara | `sudo dnf install ./novaglance-x86_64.rpm` |
+| **openSUSE** | `sudo zypper install --allow-unsigned-rpm ./novaglance-x86_64.rpm` |
+| SteamOS, **Bazzite** and any other | Unpack `novaglance-linux-x86_64.tar.gz` and run `./install.sh` in its folder |
 
-Elsewhere, unpack `novaglance-linux-x86_64.tar.gz` and run
-`sudo ./install.sh` in its folder (`sudo ./install.sh --remove` removes it
-again). Both add a system rule that lets you use the dongle without being root.
+GitHub installs the package on each distribution in **bold**, runs it there with a
+pretend USB headset, and removes it again, before every release. The others are
+built from one of those and use the same package, but have not been tried.
+SteamOS cannot be run there either; its read-only system is imitated on Arch.
+
+`install.sh` puts the program in your home folder and asks for your password only
+for the rule that lets you use the dongle. On a Steam Deck, first set a password
+with `passwd` in desktop mode. `./install.sh --remove` removes it again.
 
 GNOME shows tray icons only with the
 [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/),
 which Ubuntu already has. The sounds need `pw-play`, `paplay` or `aplay`; most
-systems have one.
+systems have one. NixOS needs its own kind of package, which does not exist yet.
 
 ### macOS
 
@@ -161,8 +171,8 @@ GitHub tests every change. To publish a version, set it in `Cargo.toml`,
 that the lock files follow, commit, and push a tag:
 
 ```
-git tag v0.2.0
-git push origin main v0.2.0
+git tag v0.3.0
+git push origin main v0.3.0
 ```
 
 GitHub then builds everything and adds it to a new release.

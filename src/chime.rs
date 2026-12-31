@@ -1,18 +1,25 @@
 //! Short, soft sounds, worked out when needed.
+//!
+//! Windows keeps its audio system in a program for good once it has made a
+//! sound. So a second copy of the program plays each one and then ends.
 
 use core::mem::{transmute, zeroed};
-use core::ptr::null_mut;
-use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
+use core::ptr::{null, null_mut};
+use windows_sys::Win32::Foundation::{CloseHandle, FreeLibrary, HMODULE};
 use windows_sys::Win32::Media::Audio::{
     HWAVEOUT, WAVE_FORMAT_PCM, WAVE_MAPPER, WAVEFORMATEX, WAVEHDR, WAVEOUTCAPSW,
 };
 use windows_sys::Win32::System::LibraryLoader::{
-    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+    GetModuleFileNameW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HEAP_ZERO_MEMORY, HeapAlloc, HeapFree};
+use windows_sys::Win32::System::Threading::{
+    CreateProcessW, PROCESS_INFORMATION, STARTF_FORCEOFFFEEDBACK, STARTUPINFOW, Sleep,
+};
 use windows_sys::{s, w};
 
 use crate::protocol::Setting;
+use crate::view::Text;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Sound {
@@ -32,8 +39,8 @@ pub enum Sound {
 const RATE: usize = 22050;
 /// Every sound fits in this and has faded out by then.
 const SAMPLES: usize = RATE;
-/// When a sound can be cleaned up.
-pub const FINISHED_MS: u32 = 1_500;
+/// How long the copy stays, until the last output is done.
+const FINISHED_MS: u32 = 1_500;
 
 /// When a note starts, as a sample number, and its pitch in hertz. A pitch of
 /// 0 is no note.
@@ -54,6 +61,76 @@ unsafe extern "C" {
 }
 
 impl Sound {
+    /// For handing a sound to the copy that plays it.
+    fn code(self) -> u16 {
+        match self {
+            Sound::Option(setting, position) => 16 + ((setting as u16) << 8) + position as u16,
+            Sound::Startup(on) => 8 + on as u16,
+            Sound::Language => 7,
+            Sound::Full => 6,
+            Sound::Enough => 5,
+            Sound::Unplugged => 4,
+            Sound::Charging => 3,
+            Sound::LowBattery => 2,
+            Sound::Disconnected => 1,
+            Sound::Connected => 0,
+        }
+    }
+
+    fn from_code(code: u16) -> Option<Self> {
+        Some(match code {
+            0 => Sound::Connected,
+            1 => Sound::Disconnected,
+            2 => Sound::LowBattery,
+            3 => Sound::Charging,
+            4 => Sound::Unplugged,
+            5 => Sound::Enough,
+            6 => Sound::Full,
+            7 => Sound::Language,
+            8 | 9 => Sound::Startup(code == 9),
+            _ => {
+                let code = code.checked_sub(16)?;
+                let setting = *Setting::ALL.iter().find(|&&s| s as u16 == code >> 8)?;
+                let position = (code & 255) as u8;
+                setting.values().get(position as usize)?;
+                Sound::Option(setting, position)
+            }
+        })
+    }
+
+    /// Starts a copy of this program that plays the sound.
+    pub fn play(self) {
+        let mut program = [0u16; 1024];
+        let command = Text::new("NovaGlance --sound ").number(self.code());
+        let mut line = [0u16; 64];
+        command.copy_to(&mut line);
+        // SAFETY: both texts end in a zero, and both handles are closed.
+        unsafe {
+            GetModuleFileNameW(null_mut(), program.as_mut_ptr(), program.len() as u32 - 1);
+            let mut start: STARTUPINFOW = zeroed();
+            start.cb = size_of::<STARTUPINFOW>() as u32;
+            // No waiting cursor.
+            start.dwFlags = STARTF_FORCEOFFFEEDBACK;
+            let mut started: PROCESS_INFORMATION = zeroed();
+            let made = CreateProcessW(
+                program.as_ptr(),
+                line.as_mut_ptr(),
+                null(),
+                null(),
+                0,
+                0,
+                null(),
+                null(),
+                &start,
+                &mut started,
+            );
+            if made != 0 {
+                CloseHandle(started.hThread);
+                CloseHandle(started.hProcess);
+            }
+        }
+    }
+
     fn notes(self) -> Notes {
         let two = |a, b| [a, b, NONE, NONE];
         let three = |a, b, c| [a, b, c, NONE];
@@ -201,13 +278,22 @@ struct Playing {
 }
 
 /// A playing sound. Dropping it stops the sound and frees everything.
-pub struct Chime {
+/// What the copy does: plays the sound with this code and waits for its end.
+pub fn play_code(code: u16) {
+    let playing = Sound::from_code(code).and_then(Chime::play);
+    if playing.is_some() {
+        // SAFETY: no pointers involved.
+        unsafe { Sleep(FINISHED_MS) };
+    }
+}
+
+struct Chime {
     library: Library,
     playing: *mut Playing,
 }
 
 impl Chime {
-    pub fn play(sound: Sound) -> Option<Self> {
+    fn play(sound: Sound) -> Option<Self> {
         let library = Library::load()?;
         // SAFETY: all zeros is a valid `Playing`. It is freed in `drop`,
         // after playback has stopped.
@@ -304,6 +390,16 @@ mod tests {
             (0..setting.values().len()).map(move |at| Sound::Option(setting, at as u8))
         });
         MESSAGES.into_iter().chain(options).collect()
+    }
+
+    #[test]
+    fn the_playing_copy_gets_the_same_sound() {
+        let all = all();
+        for sound in &all {
+            assert_eq!(Sound::from_code(sound.code()), Some(*sound));
+        }
+        let known = (0..=u16::MAX).filter_map(Sound::from_code).count();
+        assert_eq!(known, all.len());
     }
 
     fn samples(sound: Sound) -> Vec<i32> {

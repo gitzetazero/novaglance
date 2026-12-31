@@ -44,13 +44,14 @@ use windows_sys::Win32::System::Threading::{
 use windows_sys::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
+use windows_sys::Win32::UI::Input::Ime::ImmDisableIME;
 use windows_sys::Win32::UI::Shell::{NIN_SELECT, NINF_KEY};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::w;
 
 use alerts::{Alerts, Notice};
 use charge::Charge;
-use chime::{Chime, Sound};
+use chime::Sound;
 use life::Life;
 use protocol::{Query, Radio, Setting};
 use session::{Link, Session, Step};
@@ -76,7 +77,6 @@ pub struct App {
     dismissed: Cell<u64>,
     popup: Cell<HWND>,
     /// The sound being played.
-    chime: Cell<Option<Chime>>,
     popup_state: Cell<popup::State>,
     hover: Cell<Target>,
     /// The slider being dragged, and where it is.
@@ -110,7 +110,6 @@ pub static APP: App = App {
     panel: Cell::new(Panel::new()),
     dismissed: Cell::new(0),
     popup: Cell::new(null_mut()),
-    chime: Cell::new(None),
     popup_state: Cell::new(popup::State::new()),
     hover: Cell::new(Target::Nothing),
     drag: Cell::new(None),
@@ -129,7 +128,6 @@ const OPEN: u32 = WM_APP + 1;
 const TIMER_POLL: usize = 1;
 const TIMER_REPLY: usize = 2;
 const TIMER_SETTLE: usize = 3;
-const TIMER_CHIME: usize = 4;
 
 /// One check takes about half a millisecond of processor time.
 const POLL_MS: u32 = 10_000;
@@ -156,8 +154,15 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-extern "C" fn main(_: i32, _: *const *const u8) -> i32 {
-    run();
+extern "C" fn main(count: i32, arguments: *const *const core::ffi::c_char) -> i32 {
+    // SAFETY: `count` zero-terminated texts are passed.
+    let argument = |at: usize| unsafe { core::ffi::CStr::from_ptr(*arguments.add(at)) };
+    if count == 3 && argument(1) == c"--sound" {
+        let code = argument(2).to_str().ok().and_then(|code| code.parse().ok());
+        chime::play_code(code.unwrap_or(u16::MAX));
+    } else {
+        run();
+    }
     // SAFETY: ends the program; nothing runs after it.
     unsafe { ExitProcess(0) }
 }
@@ -175,6 +180,8 @@ fn run() {
             PostMessageW(first, OPEN, 0, 0);
             return;
         }
+        // Nothing here takes typed text, so Windows need not prepare for it.
+        ImmDisableIME(u32::MAX);
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
         let instance = GetModuleHandleW(null());
@@ -321,7 +328,7 @@ pub fn change(setting: Setting, value: u8) {
     let before = APP.session.get().value(setting);
     with_session(|s| s.change(setting, value));
     if before.is_some_and(|before| before != value) {
-        play(Sound::Option(setting, setting.position(value) as u8));
+        Sound::Option(setting, setting.position(value) as u8).play();
     }
     let window = APP.window.get();
     if !window.is_null() {
@@ -403,20 +410,13 @@ fn show() {
         }
         APP.alerts.set(alerts);
         if let Some(sound) = sound {
-            play(sound);
+            sound.play();
         }
     }
     let window = APP.window.get();
     if session != before && !window.is_null() {
         window::update(window);
     }
-}
-
-fn play(sound: Sound) {
-    // Stops a sound that is still playing.
-    APP.chime.set(None);
-    APP.chime.set(Chime::play(sound));
-    set_timer(TIMER_CHIME, chime::FINISHED_MS);
 }
 
 const REGISTRY: *const u16 = w!("Software\\NovaGlance");
@@ -501,7 +501,7 @@ fn load_language() {
 /// Switches everything that is on screen to another language.
 pub fn change_language(choice: usize) {
     if choice != APP.language.get() {
-        play(Sound::Language);
+        Sound::Language.play();
     }
     use_language(choice);
     let tag = match choice {
@@ -541,7 +541,7 @@ pub fn change_startup(on: bool) {
         startup::switch_off();
     }
     APP.startup.set(startup::is_on());
-    play(Sound::Startup(on));
+    Sound::Startup(on).play();
 }
 
 /// Hands memory that is no longer needed back to Windows.
@@ -646,11 +646,6 @@ unsafe extern "system" fn owner_procedure(window: HWND, msg: u32, w: WPARAM, l: 
             TIMER_SETTLE => {
                 stop_timer(TIMER_SETTLE);
                 refresh();
-            }
-            TIMER_CHIME => {
-                stop_timer(TIMER_CHIME);
-                APP.chime.set(None);
-                release_memory();
             }
             TIMER_REPLY => {
                 stop_timer(TIMER_REPLY);

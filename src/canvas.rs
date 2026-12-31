@@ -42,10 +42,16 @@ fn abs(v: f32) -> f32 {
 }
 
 /// `f32::sqrt` lives in the standard library, which this program leaves out.
+#[cfg(target_arch = "x86_64")]
 pub fn sqrt(v: f32) -> f32 {
     use core::arch::x86_64::{_mm_cvtss_f32, _mm_set_ss, _mm_sqrt_ss};
     // SAFETY: SSE is part of every x86-64 processor.
     unsafe { _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(v))) }
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+pub fn sqrt(v: f32) -> f32 {
+    v.sqrt()
 }
 
 pub fn mix(below: u32, above: u32, amount: f32) -> u32 {

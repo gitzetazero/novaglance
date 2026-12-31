@@ -59,6 +59,10 @@ system = Samme som Windows
 options = Alternativer
 startup = Start med Windows
 
+[unix]
+like_system = Samme som systemet
+at_login = Start ved innlogging
+
 [setup]
 tagline = Batteri og innstillinger for Arctis Nova 5, ved siden av klokken
 choose = Velg språk

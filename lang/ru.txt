@@ -59,6 +59,10 @@ system = Как в Windows
 options = Параметры
 startup = Запускать с Windows
 
+[unix]
+like_system = Как в системе
+at_login = Запускать при входе
+
 [setup]
 tagline = Заряд и настройки ваших Arctis Nova 5 рядом с часами
 choose = Выберите язык

@@ -59,6 +59,10 @@ system = Sama kuin Windowsissa
 options = Asetukset
 startup = Käynnistä Windowsin mukana
 
+[unix]
+like_system = Sama kuin järjestelmässä
+at_login = Käynnistä kirjauduttaessa
+
 [setup]
 tagline = Arctis Nova 5 -kuulokkeidesi akku ja asetukset kellon vieressä
 choose = Valitse kieli

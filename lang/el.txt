@@ -59,6 +59,10 @@ system = Όπως τα Windows
 options = Επιλογές
 startup = Εκκίνηση με τα Windows
 
+[unix]
+like_system = Όπως το σύστημα
+at_login = Εκκίνηση κατά τη σύνδεση
+
 [setup]
 tagline = Η μπαταρία και οι ρυθμίσεις των Arctis Nova 5, δίπλα στο ρολόι
 choose = Επιλέξτε γλώσσα

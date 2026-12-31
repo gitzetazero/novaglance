@@ -60,6 +60,10 @@ system = כמו Windows
 options = אפשרויות
 startup = הפעלה עם Windows
 
+[unix]
+like_system = כמו המערכת
+at_login = הפעלה בכניסה למערכת
+
 [setup]
 tagline = הסוללה וההגדרות של Arctis Nova 5, ממש ליד השעון
 choose = בחירת שפה

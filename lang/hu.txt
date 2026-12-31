@@ -59,6 +59,10 @@ system = Mint a Windows
 options = Beállítások
 startup = Indítás a Windowszal
 
+[unix]
+like_system = Mint a rendszer
+at_login = Indítás bejelentkezéskor
+
 [setup]
 tagline = Az Arctis Nova 5 töltöttsége és beállításai az óra mellett
 choose = Válassz nyelvet

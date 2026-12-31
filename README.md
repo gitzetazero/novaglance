@@ -121,8 +121,7 @@ git push origin main v0.1.2
 
 GitHub then builds the installer and adds it to a new release.
 
-The USB protocol and design notes are in
-[docs/superpowers/specs](docs/superpowers/specs/2026-12-31-novaglance-design.md).
+The USB protocol is described in [docs/protocol.md](docs/protocol.md).
 
 ## Credits
 

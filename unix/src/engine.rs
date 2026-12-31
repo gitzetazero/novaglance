@@ -1,0 +1,410 @@
+//! The part between the headset and the screen. It runs on one thread that
+//! sleeps until there is something to do.
+
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
+
+use crate::alerts::{Alerts, Notice};
+use crate::charge::Charge;
+use crate::lang;
+use crate::life::Life;
+use crate::protocol::{Query, Report, Setting};
+use crate::session::{Link, Session, Step};
+use crate::sound::Sound;
+
+pub const POLL: Duration = Duration::from_secs(10);
+const REPLY: Duration = Duration::from_secs(1);
+/// Lets a burst of news from the headset end first.
+const SETTLE: Duration = Duration::from_millis(300);
+const RECONNECT: Duration = Duration::from_secs(2);
+
+/// What the dongle says, from the command byte on.
+pub type Frame = [u8; 64];
+
+/// The connection to the dongle broke.
+#[derive(Debug)]
+pub struct Gone;
+
+/// Whether the headset spoke up by itself. Our own questions may be echoed.
+#[cfg_attr(any(windows, feature = "fake"), allow(dead_code))]
+pub fn is_news(frame: &Frame) -> bool {
+    frame[0] != 0 && Query::ALL.iter().all(|&query| query as u8 != frame[0])
+}
+
+/// An open dongle.
+pub trait Dongle {
+    fn send(&mut self, report: &Report) -> Result<(), Gone>;
+    /// Waits for the next frame. `None` when the time is up.
+    fn receive(&mut self, wait: Duration) -> Result<Option<Frame>, Gone>;
+}
+
+pub trait Usb {
+    type Dongle: Dongle;
+    /// `Ok(None)` if no dongle is plugged in, `Err` if it cannot be used.
+    /// Also has `news` told whenever the headset speaks up by itself.
+    fn open(&mut self, news: &Sender<Message>) -> Result<Option<Self::Dongle>, Gone>;
+}
+
+pub trait Screen {
+    fn update(&mut self, state: &State);
+    fn popup(&mut self, notice: Notice);
+    fn play(&mut self, sound: Sound);
+    /// Keeps the measured battery life for the next start.
+    fn save(&mut self, life: &Life);
+    fn choose_language(&mut self, choice: usize);
+    fn start_at_login(&mut self, on: bool);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Message {
+    /// The headset has something new.
+    News,
+    Refresh,
+    Change(Setting, u8),
+    /// 0 is the system's language; others are entries of `lang::ALL`, plus 1.
+    Language(usize),
+    Startup(bool),
+    Quit,
+}
+
+/// Everything the screen shows.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct State {
+    pub session: Session,
+    pub life: Life,
+    pub language: usize,
+    pub startup: bool,
+}
+
+pub struct Core<U: Usb, S: Screen> {
+    usb: U,
+    screen: S,
+    news: Sender<Message>,
+    dongle: Option<U::Dongle>,
+    state: State,
+    shown: Option<State>,
+    last_link: Link,
+    alerts: Alerts,
+    charge: Charge,
+    started: Instant,
+    /// Asks for the settings too, not just the status.
+    everything: bool,
+}
+
+impl<U: Usb, S: Screen> Core<U, S> {
+    pub fn new(usb: U, screen: S, news: Sender<Message>, state: State) -> Self {
+        Core {
+            usb,
+            screen,
+            news,
+            dongle: None,
+            state,
+            shown: None,
+            last_link: Link::Starting,
+            alerts: Alerts::new(),
+            charge: Charge::new(),
+            started: Instant::now(),
+            everything: true,
+        }
+    }
+
+    pub fn run(mut self, inbox: &Receiver<Message>) {
+        let mut next = Instant::now() + self.refresh();
+        loop {
+            let wait = next.saturating_duration_since(Instant::now());
+            match inbox.recv_timeout(wait) {
+                Ok(Message::Quit) | Err(RecvTimeoutError::Disconnected) => return,
+                Ok(Message::News) => {
+                    self.everything = true;
+                    next = next.min(Instant::now() + SETTLE);
+                }
+                Ok(message) => next = Instant::now() + self.handle(message),
+                Err(RecvTimeoutError::Timeout) => next = Instant::now() + self.refresh(),
+            }
+        }
+    }
+
+    /// Does what was picked in the menu. Returns when to check again.
+    pub fn handle(&mut self, message: Message) -> Duration {
+        match message {
+            Message::Change(setting, value) => {
+                let before = self.state.session.value(setting);
+                self.state.session.change(setting, value);
+                if before.is_some_and(|before| before != value) {
+                    let position = setting.position(value) as u8;
+                    self.screen.play(Sound::Option(setting, position));
+                }
+                return self.talk();
+            }
+            Message::Language(choice) => {
+                if choice != self.state.language {
+                    self.screen.play(Sound::Language);
+                }
+                self.state.language = choice;
+                self.screen.choose_language(choice);
+                // The words changed, so everything is drawn again.
+                self.shown = None;
+            }
+            Message::Startup(on) => {
+                self.state.startup = on;
+                self.screen.start_at_login(on);
+                self.screen.play(Sound::Startup(on));
+            }
+            Message::Refresh => self.everything = true,
+            Message::News | Message::Quit => {}
+        }
+        self.refresh()
+    }
+
+    /// Connects if needed and asks the headset for its current state.
+    pub fn refresh(&mut self) -> Duration {
+        if self.dongle.is_none() {
+            match self.usb.open(&self.news) {
+                Ok(Some(dongle)) => {
+                    self.dongle = Some(dongle);
+                    self.everything = true;
+                }
+                Ok(None) => {
+                    self.state.session.unplugged();
+                    self.show();
+                    return POLL;
+                }
+                Err(Gone) => return self.interrupted(),
+            }
+        }
+        let known = self.state.session.connected();
+        self.state.session.refresh(self.everything);
+        self.everything = false;
+        let wait = self.talk();
+        // A headset that was just switched on may have other settings.
+        if !known && self.state.session.connected() {
+            self.state.session.refresh(true);
+            return self.talk();
+        }
+        wait
+    }
+
+    /// Sends what is waiting, one after another, and takes in the answers.
+    fn talk(&mut self) -> Duration {
+        while let Some(step) = self.state.session.next() {
+            if self.take(&step).is_err() {
+                return self.interrupted();
+            }
+        }
+        self.show();
+        POLL
+    }
+
+    fn take(&mut self, step: &Step) -> Result<(), Gone> {
+        let dongle = self.dongle.as_mut().ok_or(Gone)?;
+        let report = match step {
+            Step::Change(report) => return dongle.send(report),
+            Step::Ask(report) => report,
+        };
+        // Answers to other programs may have piled up.
+        while dongle.receive(Duration::ZERO)?.is_some() {}
+        dongle.send(report)?;
+        let end = Instant::now() + REPLY;
+        loop {
+            let left = end.saturating_duration_since(Instant::now());
+            let Some(frame) = dongle.receive(left)? else {
+                // A frame can also be cut short by a signal.
+                if !left.is_zero() && Instant::now() < end {
+                    continue;
+                }
+                self.state.session.timed_out();
+                return Ok(());
+            };
+            if self.state.session.receive(&frame) {
+                if frame[0] == Query::Status as u8 {
+                    self.measure();
+                }
+                return Ok(());
+            }
+        }
+    }
+
+    fn measure(&mut self) {
+        let now = self.started.elapsed().as_millis() as u64;
+        let link = self.charge.correct(self.state.session.link, now);
+        self.state.session.link = link;
+        if self.state.life.observe(link, now) {
+            self.screen.save(&self.state.life);
+        }
+    }
+
+    /// The dongle stopped working. After the computer wakes up it may come
+    /// right back, so look again shortly before saying anything.
+    fn interrupted(&mut self) -> Duration {
+        self.dongle = None;
+        if self.state.session.interrupted() {
+            self.show();
+            return POLL;
+        }
+        RECONNECT
+    }
+
+    fn show(&mut self) {
+        if self.shown == Some(self.state) {
+            return;
+        }
+        self.shown = Some(self.state);
+        self.screen.update(&self.state);
+        let now = self.state.session.link;
+        let before = std::mem::replace(&mut self.last_link, now);
+        if now == before {
+            return;
+        }
+        let mut sound = None;
+        for (notice, aloud) in self.alerts.changed(before, now).into_iter().flatten() {
+            self.screen.popup(notice);
+            if aloud {
+                sound = Some(Sound::from(notice));
+            }
+        }
+        if let Some(sound) = sound {
+            self.screen.play(sound);
+        }
+    }
+}
+
+/// Puts a choice of language into use. `system` is the system's own tag.
+pub fn use_language(choice: usize, system: &str) {
+    lang::choose(match choice {
+        0 => lang::find(system),
+        other => other - 1,
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fake::Fake;
+    use crate::menu::{self, Item};
+    use std::sync::mpsc::channel;
+
+    #[derive(Default)]
+    struct Paper {
+        updates: Vec<State>,
+        popups: Vec<Notice>,
+        sounds: Vec<Sound>,
+    }
+
+    impl Screen for Paper {
+        fn update(&mut self, state: &State) {
+            self.updates.push(*state);
+        }
+        fn popup(&mut self, notice: Notice) {
+            self.popups.push(notice);
+        }
+        fn play(&mut self, sound: Sound) {
+            self.sounds.push(sound);
+        }
+        fn save(&mut self, _: &Life) {}
+        fn choose_language(&mut self, _: usize) {}
+        fn start_at_login(&mut self, _: bool) {}
+    }
+
+    fn start() -> (Fake, Core<Fake, Paper>) {
+        let headset = Fake::new();
+        let state = State {
+            session: Session::new(),
+            life: Life::new(),
+            language: 0,
+            startup: false,
+        };
+        let news = channel().0;
+        let mut core = Core::new(headset.clone(), Paper::default(), news, state);
+        core.refresh();
+        (headset, core)
+    }
+
+    fn value(core: &Core<Fake, Paper>, setting: Setting) -> Option<u8> {
+        core.screen.updates.last().unwrap().session.value(setting)
+    }
+
+    #[test]
+    fn reads_everything_at_the_start_and_stays_quiet() {
+        let (_, core) = start();
+        let read = Setting::ALL.map(|s| value(&core, s).unwrap());
+        assert_eq!(read, [15, 0, 30, 10, 1, 0]);
+        let link = core.screen.updates.last().unwrap().session.link;
+        assert_eq!(menu::battery(link), Some(72));
+        assert!(core.screen.popups.is_empty() && core.screen.sounds.is_empty());
+    }
+
+    #[test]
+    fn draws_only_what_changed() {
+        let (headset, mut core) = start();
+        let drawn = core.screen.updates.len();
+        core.refresh();
+        assert_eq!(core.screen.updates.len(), drawn);
+        headset.0.lock().unwrap().battery = 71;
+        core.refresh();
+        assert_eq!(core.screen.updates.len(), drawn + 1);
+        assert!(core.screen.popups.is_empty());
+    }
+
+    #[test]
+    fn changes_a_setting() {
+        let (headset, mut core) = start();
+        core.handle(Message::Change(Setting::Sidetone, 4));
+        assert_eq!(headset.0.lock().unwrap().changes, [(0x39, 4)]);
+        assert_eq!(value(&core, Setting::Sidetone), Some(4));
+        assert_eq!(core.screen.sounds, [Sound::Option(Setting::Sidetone, 4)]);
+    }
+
+    #[test]
+    fn notices_charging_off_on_and_unplugging() {
+        let (headset, mut core) = start();
+        headset.0.lock().unwrap().battery = 74;
+        core.refresh();
+        assert_eq!(core.screen.popups, [Notice::Charging(74)]);
+        headset.0.lock().unwrap().on = false;
+        core.refresh();
+        // Changed elsewhere while it was off.
+        headset.0.lock().unwrap().values[1] = 7;
+        headset.0.lock().unwrap().on = true;
+        core.refresh();
+        assert_eq!(value(&core, Setting::Sidetone), Some(7));
+        assert_eq!(core.screen.popups[2], Notice::Connected(74));
+        headset.0.lock().unwrap().plugged_in = false;
+        assert_eq!(core.refresh(), RECONNECT);
+        assert_eq!(core.refresh(), POLL);
+        assert_eq!(core.screen.popups[3], Notice::Away(Link::NoDongle));
+        let heard = [Sound::Charging, Sound::Disconnected, Sound::Connected];
+        assert_eq!(core.screen.sounds[..3], heard);
+        headset.0.lock().unwrap().plugged_in = true;
+        core.refresh();
+        assert_eq!(core.screen.popups[4], Notice::Connected(74));
+    }
+
+    #[test]
+    fn a_silent_dongle_is_reported() {
+        let (headset, mut core) = start();
+        headset.0.lock().unwrap().silent = true;
+        core.refresh();
+        assert_eq!(core.screen.popups, [Notice::Away(Link::NoAnswer)]);
+    }
+
+    #[test]
+    fn the_menu_offers_every_setting_in_every_language() {
+        let (_, core) = start();
+        let state = core.state;
+        for language in 1..=lang::ALL.len() {
+            use_language(language, "");
+            let items = menu::items(&State { language, ..state });
+            let choices = |item: &&Item| matches!(item, Item::Choice { .. });
+            assert_eq!(items.iter().filter(choices).count(), 6);
+            let picked = items.iter().all(|item| match item {
+                Item::Choice { selected, .. } => selected.is_some(),
+                _ => true,
+            });
+            assert!(picked);
+        }
+        use_language(0, "es-ES");
+        let items = menu::items(&state);
+        assert_eq!(items[0], Item::Line("Nova 5: 72% · Con batería".into()));
+        use_language(0, "en");
+    }
+}

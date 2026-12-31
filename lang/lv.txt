@@ -59,6 +59,10 @@ system = Kā sistēmā Windows
 options = Opcijas
 startup = Startēt kopā ar Windows
 
+[unix]
+like_system = Kā sistēmā
+at_login = Startēt pēc pieteikšanās
+
 [setup]
 tagline = Tavu Arctis Nova 5 akumulators un iestatījumi blakus pulkstenim
 choose = Izvēlies valodu

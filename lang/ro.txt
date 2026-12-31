@@ -59,6 +59,10 @@ system = Ca în Windows
 options = Opțiuni
 startup = Pornește cu Windows
 
+[unix]
+like_system = Ca în sistem
+at_login = Pornește la autentificare
+
 [setup]
 tagline = Bateria și setările căștilor tale Arctis Nova 5, lângă ceas
 choose = Alege limba

@@ -59,6 +59,10 @@ system = Come Windows
 options = Opzioni
 startup = Avvia con Windows
 
+[unix]
+like_system = Come il sistema
+at_login = Avvia al login
+
 [setup]
 tagline = La batteria e le impostazioni delle tue Arctis Nova 5, accanto all'orologio
 choose = Scegli la lingua

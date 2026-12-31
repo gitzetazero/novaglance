@@ -59,6 +59,10 @@ system = Katulad ng Windows
 options = Mga opsyon
 startup = Magsimula kasabay ng Windows
 
+[unix]
+like_system = Katulad ng system
+at_login = Magsimula sa pag-login
+
 [setup]
 tagline = Baterya at mga setting ng Arctis Nova 5 mo, katabi ng orasan
 choose = Piliin ang wika mo

@@ -57,20 +57,29 @@ fn headset(folder: &Path, name: &str, size: u16) {
 }
 
 fn main() {
-    let setup = env::var("CARGO_PKG_NAME").unwrap() == "novaglance-setup";
-    let folder = if setup { "../lang" } else { "lang" };
+    let package = env::var("CARGO_PKG_NAME").unwrap();
+    let setup = package == "novaglance-setup";
+    let unix = package == "novaglance-unix";
+    let inside = setup || unix;
+    let folder = if inside { "../lang" } else { "lang" };
     println!("cargo:rerun-if-changed={folder}");
     let folder = Path::new(folder);
-    let assets = Path::new(if setup { "../assets" } else { "assets" });
+    let assets = Path::new(if inside { "../assets" } else { "assets" });
     if setup {
         headset(assets, "headset-large.bin", 640);
     }
-    headset(assets, "headset-small.bin", 300);
+    if !unix {
+        headset(assets, "headset-small.bin", 300);
+    }
 
     let (english, order) = read(&folder.join("en.txt"));
     let keys: Vec<&String> = order
         .iter()
-        .filter(|(section, _)| section == "app" || (setup && section == "setup"))
+        .filter(|(section, _)| match section.as_str() {
+            "setup" => setup,
+            "unix" => unix,
+            other => other == "app",
+        })
         .map(|(_, key)| key)
         .collect();
     let mut out = String::from("/// Every phrase, in one language.\npub struct Words {\n");

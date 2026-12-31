@@ -59,6 +59,10 @@ system = Giống Windows
 options = Tùy chọn
 startup = Khởi động cùng Windows
 
+[unix]
+like_system = Giống hệ thống
+at_login = Khởi động khi đăng nhập
+
 [setup]
 tagline = Pin và cài đặt của Arctis Nova 5, ngay cạnh đồng hồ
 choose = Chọn ngôn ngữ

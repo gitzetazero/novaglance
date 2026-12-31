@@ -60,6 +60,10 @@ system = Windows와 동일
 options = 옵션
 startup = Windows와 함께 시작
 
+[unix]
+like_system = 시스템과 동일
+at_login = 로그인 시 시작
+
 [setup]
 tagline = Arctis Nova 5의 배터리와 설정을 시계 바로 옆에서
 choose = 언어 선택

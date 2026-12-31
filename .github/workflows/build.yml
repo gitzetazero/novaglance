@@ -4,7 +4,7 @@ name: Build
 # published as a release.
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     tags: ["v*"]
   pull_request:
 
@@ -12,7 +12,8 @@ permissions:
   contents: read
 
 env:
-  RUST: 1.100.1-x86_64-pc-windows-gnu
+  RUST: 1.100.1
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
 
 # Unlike PowerShell, bash stops at the first command that fails.
 defaults:
@@ -20,14 +21,14 @@ defaults:
     shell: bash
 
 jobs:
-  test:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Rust
         run: |
-          rustup toolchain install $RUST --profile minimal --component clippy,rustfmt
-          rustup default $RUST
+          rustup toolchain install $RUST-x86_64-pc-windows-gnu --profile minimal --component clippy,rustfmt
+          rustup default $RUST-x86_64-pc-windows-gnu
       - name: Check the format
         run: |
           cargo fmt --check
@@ -41,9 +42,100 @@ jobs:
           cargo test --locked
           cargo test --locked --manifest-path setup/Cargo.toml
 
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        run: |
+          rustup toolchain install $RUST --profile minimal --component clippy,rustfmt --target $TARGET
+          rustup default $RUST
+      - name: Check, test and build
+        working-directory: unix
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --target $TARGET --all-targets -- -D warnings
+          cargo test --locked --target $TARGET
+          cargo build --locked --release --target $TARGET
+      - name: Make the packages
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' unix/Cargo.toml | head -1)
+          unix/linux/package.sh unix/target/$TARGET/release/novaglance "$version"
+          ls -l dist
+      - name: Install and remove both packages
+        run: |
+          sudo apt-get install -y -q ./dist/novaglance_amd64.deb
+          test -x /usr/bin/novaglance
+          sudo apt-get remove -y -q novaglance
+          tar -xzf dist/novaglance-linux-x86_64.tar.gz -C "$RUNNER_TEMP"
+          sudo "$RUNNER_TEMP/novaglance/install.sh"
+          test -x /usr/local/bin/novaglance
+          udevadm verify /etc/udev/rules.d/70-novaglance.rules
+          sudo "$RUNNER_TEMP/novaglance/install.sh" --remove
+          test ! -e /usr/local/bin/novaglance
+      - name: Run it with a pretend USB headset
+        run: |
+          sudo apt-get install -y -q dbus-daemon python3-dbus python3-gi "linux-modules-extra-$(uname -r)"
+          sudo modprobe uhid
+          sudo dbus-run-session -- /usr/bin/python3 unix/tests/linux_desktop.py unix/target/$TARGET/release/novaglance
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: |
+            dist/novaglance-linux-x86_64.tar.gz
+            dist/novaglance_amd64.deb
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        run: |
+          rustup toolchain install $RUST --profile minimal --component clippy --target aarch64-apple-darwin,x86_64-apple-darwin
+          rustup default $RUST
+      - name: Check, test and build
+        working-directory: unix
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked --release --target aarch64-apple-darwin --target x86_64-apple-darwin
+          lipo -create -output target/novaglance target/{aarch64,x86_64}-apple-darwin/release/novaglance
+      - name: Make the app
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' unix/Cargo.toml | head -1)
+          unix/macos/package.sh unix/target/novaglance "$version"
+      - name: Start it, without a headset
+        run: |
+          open dist/NovaGlance.app
+          sleep 5
+          pgrep -x novaglance
+          ps -o rss=,time= -p "$(pgrep -x novaglance)"
+          pkill -x novaglance
+      - name: Take pictures of it with a pretend headset
+        run: |
+          cargo build --locked --release --features fake --manifest-path unix/Cargo.toml --target-dir unix/target/fake
+          unix/target/fake/release/novaglance &
+          mkdir pictures
+          for second in 1 2 3 4 5 6 7 8 9 10; do
+            sleep 1
+            screencapture -x "pictures/$second.png"
+          done
+          kill %1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: pictures
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: dist/NovaGlance-macOS.zip
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [windows, linux, macos]
     runs-on: windows-latest
     permissions:
       contents: write
@@ -51,12 +143,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Rust
         run: |
-          rustup toolchain install $RUST --profile minimal
-          rustup default $RUST
+          rustup toolchain install $RUST-x86_64-pc-windows-gnu --profile minimal
+          rustup default $RUST-x86_64-pc-windows-gnu
       - name: Compare the tag with the version in the code
         shell: pwsh
         run: |
-          foreach ($file in 'Cargo.toml', 'setup/Cargo.toml') {
+          foreach ($file in 'Cargo.toml', 'setup/Cargo.toml', 'unix/Cargo.toml') {
             $version = (Select-String -Path $file -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
             if ("v$version" -ne $env:GITHUB_REF_NAME) {
               throw "$file says $version, but the tag is $env:GITHUB_REF_NAME"
@@ -64,10 +156,16 @@ jobs:
           }
       - name: Build the installer
         run: cargo run --locked --manifest-path setup/Cargo.toml --bin pack
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{linux,macos}"
+          path: dist
+          merge-multiple: true
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/NovaGlance-Setup.exe --verify-tag \
+          gh release create "$GITHUB_REF_NAME" dist/NovaGlance-Setup.exe dist/NovaGlance-macOS.zip \
+            dist/novaglance-linux-x86_64.tar.gz dist/novaglance_amd64.deb --verify-tag \
             --title "NovaGlance ${GITHUB_REF_NAME#v}" \
             --notes-file .github/release-notes.md --generate-notes

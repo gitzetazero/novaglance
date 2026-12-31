@@ -60,6 +60,10 @@ system = مثل Windows
 options = الخيارات
 startup = التشغيل مع Windows
 
+[unix]
+like_system = مثل النظام
+at_login = التشغيل عند تسجيل الدخول
+
 [setup]
 tagline = بطارية Arctis Nova 5 وإعداداتها بجانب الساعة
 choose = اختر لغتك

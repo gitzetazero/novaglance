@@ -60,6 +60,10 @@ system = Windows जैसी
 options = विकल्प
 startup = Windows के साथ शुरू करें
 
+[unix]
+like_system = सिस्टम जैसी
+at_login = लॉगिन पर शुरू करें
+
 [setup]
 tagline = आपके Arctis Nova 5 की बैटरी और सेटिंग, घड़ी के ठीक पास
 choose = अपनी भाषा चुनें

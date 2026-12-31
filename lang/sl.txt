@@ -59,6 +59,10 @@ system = Enako kot Windows
 options = Možnosti
 startup = Zaženi z Windows
 
+[unix]
+like_system = Enako kot sistem
+at_login = Zaženi ob prijavi
+
 [setup]
 tagline = Baterija in nastavitve vaših Arctis Nova 5 tik ob uri
 choose = Izberite jezik

@@ -1,0 +1,39 @@
+[package]
+name = "novaglance-unix"
+version = "0.2.0"
+edition = "2024"
+description = "NovaGlance for Linux and macOS"
+license = "MIT"
+build = "../build.rs"
+
+[[bin]]
+name = "novaglance"
+path = "src/main.rs"
+
+[features]
+# A pretend headset, for trying the program without a real one.
+fake = []
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.4", default-features = false, features = ["zruntime", "blocking"] }
+libc = "0.2"
+zbus = { version = "6", default-features = false, features = ["default-rt", "proxy"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+hidapi = { version = "2", default-features = false, features = ["macos-shared-device"] }
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+
+# Only for running the tests on Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Globalization"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

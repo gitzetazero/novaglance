@@ -39,9 +39,26 @@ impl Alerts {
         }
     }
 
+    /// Everything to say about a change, in order. `true` means aloud.
+    pub fn changed(&mut self, before: Link, now: Link) -> [Option<(Notice, bool)>; 2] {
+        let connected = |link| matches!(link, Link::Dongle(Radio::Connected { .. }));
+        let first = match now {
+            Link::Dongle(Radio::Connected { battery, .. }) => {
+                let news = !connected(before) && before != Link::Starting;
+                news.then_some((Notice::Connected(battery), true))
+            }
+            // At the start it is no news, but it explains the missing icon.
+            _ if before == Link::Starting => Some((Notice::Away(now), false)),
+            _ => connected(before).then_some((Notice::Away(now), true)),
+        };
+        [first, self.update(now).map(|notice| (notice, true))]
+    }
+
     /// Takes the latest state and returns the one thing to say about it.
-    pub fn update(&mut self, link: Link) -> Option<Notice> {
+    fn update(&mut self, link: Link) -> Option<Notice> {
         let Link::Dongle(Radio::Connected { battery, power }) = link else {
+            // It may be plugged in or unplugged while away, so that is no news.
+            self.plugged_in = None;
             return None;
         };
         let plugged_in = match power {
@@ -181,5 +198,39 @@ mod tests {
         assert_eq!(alerts.update(low), Some(Notice::Low(15)));
         assert_eq!(alerts.update(Link::Dongle(Radio::HeadsetOff)), None);
         assert_eq!(alerts.update(low), None);
+    }
+
+    #[test]
+    fn tells_of_coming_and_going() {
+        let off = Link::Dongle(Radio::HeadsetOff);
+        let on = |battery| {
+            let power = Power::Battery;
+            Link::Dongle(Radio::Connected { battery, power })
+        };
+        let changed = |before, now| Alerts::new().changed(before, now);
+        assert_eq!(changed(Link::Starting, on(50)), [None, None]);
+        assert_eq!(changed(on(50), on(49)), [None, None]);
+        assert_eq!(changed(off, Link::NoDongle), [None, None]);
+        let quiet = Some((Notice::Away(off), false));
+        assert_eq!(changed(Link::Starting, off), [quiet, None]);
+        assert_eq!(
+            changed(on(50), off),
+            [Some((Notice::Away(off), true)), None]
+        );
+        let joined = Some((Notice::Connected(9), true));
+        assert_eq!(changed(off, on(9)), [joined, Some((Notice::Low(9), true))]);
+    }
+
+    #[test]
+    fn coming_back_does_not_mean_unplugged() {
+        let on = |power| Link::Dongle(Radio::Connected { battery: 60, power });
+        let mut alerts = Alerts::new();
+        alerts.update(on(Power::Battery));
+        let charging = alerts.update(on(Power::Charging));
+        assert_eq!(charging, Some(Notice::Charging(60)));
+        assert_eq!(alerts.update(Link::Dongle(Radio::HeadsetOff)), None);
+        assert_eq!(alerts.update(on(Power::Battery)), None);
+        let charging = alerts.update(on(Power::Charging));
+        assert_eq!(charging, Some(Notice::Charging(60)));
     }
 }

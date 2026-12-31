@@ -60,6 +60,10 @@ system = 與 Windows 相同
 options = 選項
 startup = 隨 Windows 啟動
 
+[unix]
+like_system = 與系統相同
+at_login = 登入時啟動
+
 [setup]
 tagline = Arctis Nova 5 的電量和設定，就在時鐘旁邊
 choose = 選擇語言

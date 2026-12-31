@@ -21,6 +21,7 @@ mod paint;
 mod popup;
 mod protocol;
 mod session;
+mod sound;
 mod startup;
 mod tray;
 mod view;
@@ -49,12 +50,12 @@ use windows_sys::Win32::UI::Shell::{NIN_SELECT, NINF_KEY};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::w;
 
-use alerts::{Alerts, Notice};
+use alerts::Alerts;
 use charge::Charge;
-use chime::Sound;
 use life::Life;
-use protocol::{Query, Radio, Setting};
-use session::{Link, Session, Step};
+use protocol::{Query, Setting};
+use session::{Session, Step};
+use sound::Sound;
 use view::Text;
 use window::{Panel, Target};
 
@@ -383,30 +384,17 @@ fn show() {
     if session.link != before.link {
         tray::update(owner, session.link);
         let mut sound = None;
-        if let Link::Dongle(Radio::Connected { battery, .. }) = session.link {
-            if !before.connected() && before.link != Link::Starting {
-                popup::show(Notice::Connected(battery));
-                sound = Some(Sound::Connected);
-            }
-        } else if before.connected() || before.link == Link::Starting {
-            popup::show(Notice::Away(session.link));
-            if before.connected() {
-                sound = Some(Sound::Disconnected);
-            }
-        }
         let mut alerts = APP.alerts.get();
-        if let Some(notice) = alerts.update(session.link) {
+        for (notice, aloud) in alerts
+            .changed(before.link, session.link)
+            .into_iter()
+            .flatten()
+        {
             popup::show(notice);
             // Heard even where a game in exclusive fullscreen hides the popup.
-            sound = Some(match notice {
-                Notice::Connected(_) => Sound::Connected,
-                Notice::Away(_) => Sound::Disconnected,
-                Notice::Low(_) => Sound::LowBattery,
-                Notice::Charging(_) => Sound::Charging,
-                Notice::Unplugged(_) => Sound::Unplugged,
-                Notice::Enough(_) => Sound::Enough,
-                Notice::Full => Sound::Full,
-            });
+            if aloud {
+                sound = Some(Sound::from(notice));
+            }
         }
         APP.alerts.set(alerts);
         if let Some(sound) = sound {

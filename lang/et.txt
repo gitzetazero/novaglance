@@ -59,6 +59,10 @@ system = Sama mis Windowsis
 options = Valikud
 startup = Käivita koos Windowsiga
 
+[unix]
+like_system = Sama mis süsteemis
+at_login = Käivita sisselogimisel
+
 [setup]
 tagline = Sinu Arctis Nova 5 aku ja sätted otse kella kõrval
 choose = Vali keel

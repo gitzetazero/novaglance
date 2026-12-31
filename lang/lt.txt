@@ -59,6 +59,10 @@ system = Kaip „Windows“
 options = Parinktys
 startup = Paleisti su „Windows“
 
+[unix]
+like_system = Kaip sistemos
+at_login = Paleisti prisijungus
+
 [setup]
 tagline = Jūsų „Arctis Nova 5“ baterija ir nustatymai šalia laikrodžio
 choose = Pasirinkite kalbą

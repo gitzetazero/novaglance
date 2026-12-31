@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NovaGlance
+Comment=Arctis Nova 5 battery and settings in the tray
+Exec=novaglance
+Icon=novaglance
+Terminal=false
+Categories=Utility;HardwareSettings;Settings;

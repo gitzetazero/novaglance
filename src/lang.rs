@@ -1,6 +1,7 @@
 //! The languages, and which one is in use. The phrases live in `lang/*.txt`.
 
 use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+#[cfg(windows)]
 use windows_sys::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
 
 pub struct Language {
@@ -17,10 +18,27 @@ pub struct Language {
 
 include!(concat!(env!("OUT_DIR"), "/languages.rs"));
 
+#[cfg(not(test))]
 static IN_USE: AtomicUsize = AtomicUsize::new(0);
 
+// Tests run side by side, and each may pick its own language.
+#[cfg(test)]
+std::thread_local! {
+    static IN_USE: AtomicUsize = const { AtomicUsize::new(0) };
+}
+
+#[cfg(not(test))]
+fn in_use<T>(work: impl FnOnce(&AtomicUsize) -> T) -> T {
+    work(&IN_USE)
+}
+
+#[cfg(test)]
+fn in_use<T>(work: impl FnOnce(&AtomicUsize) -> T) -> T {
+    IN_USE.with(work)
+}
+
 pub fn now() -> &'static Language {
-    &ALL[IN_USE.load(Relaxed)]
+    &ALL[in_use(|index| index.load(Relaxed))]
 }
 
 pub fn words() -> &'static Words {
@@ -29,7 +47,7 @@ pub fn words() -> &'static Words {
 
 /// Switches to an entry of `ALL`.
 pub fn choose(index: usize) {
-    IN_USE.store(index.min(ALL.len() - 1), Relaxed);
+    in_use(|used| used.store(index.min(ALL.len() - 1), Relaxed));
 }
 
 /// The best match for a Windows language tag; English if there is none.
@@ -56,6 +74,7 @@ pub fn find(tag: &str) -> usize {
 }
 
 /// The language Windows itself is shown in.
+#[cfg(windows)]
 pub fn of_windows() -> usize {
     let mut units = [0u16; 85];
     let mut tag = [0u8; 85];

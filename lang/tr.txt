@@ -59,6 +59,10 @@ system = Windows ile aynı
 options = Seçenekler
 startup = Windows ile başlat
 
+[unix]
+like_system = Sistemle aynı
+at_login = Oturum açılınca başlat
+
 [setup]
 tagline = Arctis Nova 5'inin pili ve ayarları, saatin hemen yanında
 choose = Dilini seç

@@ -1,0 +1,2 @@
+# Lets whoever sits at the computer use the Arctis Nova 5 dongle.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="2232|2253|2264", TAG+="uaccess"

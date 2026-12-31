@@ -11,7 +11,7 @@ For the **Arctis Nova 5**. The Nova 5X is recognised but not tested.
 
 [How to install](https://github.com/gitzetazero/novaglance#install). The files are not signed with a paid certificate, so your system may warn you first.
 
-New: packages for the most used Linux distributions, and an installer that also works where the system is read-only. If you used `install.sh` from 0.2.0, remove that one first with `sudo ./install.sh --remove` from its own folder.
+New: NovaGlance tells you when there is a new version. It asks GitHub once a day, which you can switch off, and there is a "Check for updates" button in the options and in the tray menu. It never downloads or installs anything by itself.
 
 The Linux and macOS versions have **not been tried with a real headset yet**, so please say how it goes.
 

@@ -58,6 +58,13 @@ language = Bahasa
 system = Sama seperti Windows
 options = Pilihan
 startup = Mula bersama Windows
+daily = Semak kemas kini setiap hari
+check = Semak kemas kini
+update = Kemas kini tersedia
+latest = Sudah terkini
+checking = Menyemak…
+check_failed = Tidak dapat menyemak kemas kini
+later = Cuba lagi nanti
 
 [unix]
 like_system = Sama seperti sistem

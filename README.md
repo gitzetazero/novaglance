@@ -31,6 +31,9 @@ Bluetooth.
   stopped, 80% reached, fully charged, and headset connected or disconnected.
 - **A sound for every option.** Range, Speed, each light level and each slider
   step all sound different.
+- **Tells you about new versions.** It looks once a day, which you can switch off,
+  or whenever you pick *Check for updates*. It never downloads or installs
+  anything by itself: it opens the release page.
 - **40 languages.** It starts in the language of your system, and you can change
   it at any time.
 - **Measured battery life:** how long a full charge lasts, worked out from the
@@ -89,8 +92,8 @@ with `passwd` in desktop mode. `./install.sh --remove` removes it again.
 
 GNOME shows tray icons only with the
 [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/),
-which Ubuntu already has. The sounds need `pw-play`, `paplay` or `aplay`; most
-systems have one. NixOS needs its own kind of package, which does not exist yet.
+which Ubuntu already has. The sounds need `pw-play`, `paplay` or `aplay`, and
+looking for updates needs `curl` or `wget`; most systems have them. NixOS needs its own kind of package, which does not exist yet.
 
 ### macOS
 
@@ -140,8 +143,12 @@ them, so the sounds are there as a backup.
 
 ## Privacy
 
-No network access, and the app never opens the microphone. It stores the battery
-life measurement and your language: on Windows in the registry under
+The app never opens the microphone. It goes online for one thing: once a day it asks
+GitHub for the address of the newest release. It sends nothing about you or your
+headset, but as with any website, GitHub sees your IP address. You can switch this
+off in the options, or in the tray menu on Linux and macOS.
+
+It stores the battery life measurement, your language and your choice about updates: on Windows in the registry under
 `HKEY_CURRENT_USER\Software\NovaGlance`, on Linux in `~/.config/novaglance`, and
 on macOS in `~/Library/Application Support/NovaGlance`.
 
@@ -171,8 +178,8 @@ GitHub tests every change. To publish a version, set it in `Cargo.toml`,
 that the lock files follow, commit, and push a tag:
 
 ```
-git tag v0.3.0
-git push origin main v0.3.0
+git tag v0.4.0
+git push origin main v0.4.0
 ```
 
 GitHub then builds everything and adds it to a new release.

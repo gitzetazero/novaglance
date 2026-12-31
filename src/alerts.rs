@@ -2,6 +2,7 @@
 
 use crate::protocol::{Power, Radio};
 use crate::session::Link;
+use crate::update::Version;
 
 pub const LOW: u8 = 20;
 const LOW_AGAIN_ABOVE: u8 = 25;
@@ -17,6 +18,21 @@ pub enum Notice {
     Unplugged(u8),
     Enough(u8),
     Full,
+    /// There is a newer version of this program.
+    Update(Version),
+    UpToDate,
+    /// Could not find out whether there is a newer version.
+    NotChecked,
+}
+
+impl Notice {
+    /// Whether it is about the program, not the headset.
+    pub fn is_update(self) -> bool {
+        matches!(
+            self,
+            Notice::Update(_) | Notice::UpToDate | Notice::NotChecked
+        )
+    }
 }
 
 /// Remembers what was already said, so nothing is said twice.

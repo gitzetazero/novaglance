@@ -25,7 +25,8 @@ use crate::life::Life;
 use crate::menu::{self, Item, string};
 use crate::session::Session;
 use crate::sound::Sound;
-use crate::{files, icon, play, view};
+use crate::update::{Update, Version};
+use crate::{files, icon, play, updates, view};
 
 /// Such as "es-ES".
 fn system_language() -> String {
@@ -63,6 +64,8 @@ pub fn run() {
         life: files::load_life(),
         language,
         startup: files::starts_at_login(),
+        daily: files::checks_daily(),
+        update: Update::Unknown,
     };
     WINDOWS.with(|windows| {
         let _ = windows.set(Windows::new(main, sender.clone()));
@@ -113,6 +116,26 @@ impl Screen for Mac {
 
     fn start_at_login(&mut self, on: bool) {
         files::start_at_login(on);
+    }
+
+    fn check_daily(&mut self, on: bool) {
+        files::check_daily(on);
+    }
+
+    fn look_for_update(&mut self, answer: Sender<Message>) {
+        updates::look(answer);
+    }
+
+    fn open_update(&mut self) {
+        updates::open_page();
+    }
+
+    fn told(&mut self) -> Version {
+        files::told_version()
+    }
+
+    fn save_told(&mut self, version: Version) {
+        files::save_told_version(version);
     }
 }
 
@@ -335,7 +358,7 @@ impl Windows {
             Notice::Connected(n) | Notice::Low(n) | Notice::Charging(n) => n,
             Notice::Unplugged(n) | Notice::Enough(n) => n,
             Notice::Full => 100,
-            Notice::Away(_) => 0,
+            Notice::Away(_) | Notice::Update(_) | Notice::UpToDate | Notice::NotChecked => 0,
         };
         let picture = image(&icon::plain(battery, 0x9CF1EA, 88), 88, 44.0);
         let place = NSRect::new(NSPoint::new(18.0, 20.0), NSSize::new(44.0, 44.0));

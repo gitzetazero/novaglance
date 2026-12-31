@@ -30,6 +30,8 @@ mod protocol;
 mod session;
 #[path = "../../src/sound.rs"]
 mod sound;
+#[path = "../../src/update.rs"]
+mod update;
 #[allow(dead_code)]
 #[path = "../../src/view.rs"]
 mod view;
@@ -45,6 +47,8 @@ mod icon;
 mod menu;
 #[cfg_attr(windows, allow(dead_code))]
 mod play;
+#[cfg_attr(windows, allow(dead_code))]
+mod updates;
 
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]

@@ -58,6 +58,13 @@ language = Nyelv
 system = Mint a Windows
 options = Beállítások
 startup = Indítás a Windowszal
+daily = Frissítések keresése naponta
+check = Frissítések keresése
+update = Frissítés érhető el
+latest = Naprakész
+checking = Keresés…
+check_failed = Nem sikerült frissítést keresni
+later = Próbáld később
 
 [unix]
 like_system = Mint a rendszer

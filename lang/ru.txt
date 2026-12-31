@@ -58,6 +58,13 @@ language = Язык
 system = Как в Windows
 options = Параметры
 startup = Запускать с Windows
+daily = Проверять обновления ежедневно
+check = Проверить обновления
+update = Доступно обновление
+latest = Обновлено
+checking = Проверка…
+check_failed = Не удалось проверить обновления
+later = Попробуйте позже
 
 [unix]
 like_system = Как в системе

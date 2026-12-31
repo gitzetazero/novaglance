@@ -13,7 +13,8 @@ use crate::life::Life;
 use crate::menu::{self, Item, string};
 use crate::session::Session;
 use crate::sound::Sound;
-use crate::{files, icon, play, view};
+use crate::update::{Update, Version};
+use crate::{files, icon, play, updates, view};
 
 /// Such as "es-ES", from "es_ES.UTF-8".
 fn system_language() -> String {
@@ -33,6 +34,8 @@ pub fn run() {
         life: files::load_life(),
         language,
         startup: files::starts_at_login(),
+        daily: files::checks_daily(),
+        update: Update::Unknown,
     };
     let bus = block_on(Connection::session())
         .inspect_err(|error| eprintln!("NovaGlance cannot reach the desktop: {error}"))
@@ -151,6 +154,26 @@ impl Screen for Desktop {
 
     fn start_at_login(&mut self, on: bool) {
         files::start_at_login(on);
+    }
+
+    fn check_daily(&mut self, on: bool) {
+        files::check_daily(on);
+    }
+
+    fn look_for_update(&mut self, answer: Sender<Message>) {
+        updates::look(answer);
+    }
+
+    fn open_update(&mut self) {
+        updates::open_page();
+    }
+
+    fn told(&mut self) -> Version {
+        files::told_version()
+    }
+
+    fn save_told(&mut self, version: Version) {
+        files::save_told_version(version);
     }
 }
 

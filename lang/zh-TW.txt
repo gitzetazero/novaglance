@@ -59,6 +59,13 @@ language = 語言
 system = 與 Windows 相同
 options = 選項
 startup = 隨 Windows 啟動
+daily = 每天檢查更新
+check = 檢查更新
+update = 有可用更新
+latest = 已是最新
+checking = 正在檢查…
+check_failed = 無法檢查更新
+later = 請稍後再試
 
 [unix]
 like_system = 與系統相同

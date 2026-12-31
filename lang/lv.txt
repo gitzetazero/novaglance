@@ -58,6 +58,13 @@ language = Valoda
 system = Kā sistēmā Windows
 options = Opcijas
 startup = Startēt kopā ar Windows
+daily = Meklēt atjauninājumus katru dienu
+check = Meklēt atjauninājumus
+update = Pieejams atjauninājums
+latest = Atjaunināts
+checking = Meklē…
+check_failed = Neizdevās meklēt atjauninājumus
+later = Mēģini vēlāk
 
 [unix]
 like_system = Kā sistēmā

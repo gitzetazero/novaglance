@@ -6,9 +6,14 @@ use std::{env, io};
 
 use crate::lang;
 use crate::life::{Life, SAVED_LEN};
+use crate::update::Version;
 
 const LIFE: &str = "battery-life";
 const LANGUAGE: &str = "language";
+/// Exists while checking for updates every day is switched off.
+const NO_UPDATES: &str = "no-update-checks";
+/// The last new version there was a popup about.
+const TOLD: &str = "told-version";
 
 fn home() -> PathBuf {
     env::home_dir().unwrap_or_default()
@@ -80,6 +85,27 @@ pub fn save_language(choice: usize) {
         .checked_sub(1)
         .map_or("", |index| lang::ALL[index].tag);
     report(write(LANGUAGE, tag.as_bytes()));
+}
+
+pub fn checks_daily() -> bool {
+    !folder().join(NO_UPDATES).exists()
+}
+
+pub fn check_daily(on: bool) {
+    if on {
+        report(fs::remove_file(folder().join(NO_UPDATES)));
+    } else {
+        report(write(NO_UPDATES, &[]));
+    }
+}
+
+pub fn told_version() -> Version {
+    let saved = fs::read(folder().join(TOLD)).unwrap_or_default();
+    <[u8; 4]>::try_from(saved).map_or(Version::NONE, |saved| Version(u32::from_be_bytes(saved)))
+}
+
+pub fn save_told_version(version: Version) {
+    report(write(TOLD, &version.0.to_be_bytes()));
 }
 
 fn report<T>(result: io::Result<T>) {

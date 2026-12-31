@@ -58,6 +58,13 @@ language = Kalba
 system = Kaip „Windows“
 options = Parinktys
 startup = Paleisti su „Windows“
+daily = Kasdien ieškoti naujinių
+check = Ieškoti naujinių
+update = Yra naujinys
+latest = Atnaujinta
+checking = Ieškoma…
+check_failed = Nepavyko ieškoti naujinių
+later = Bandykite vėliau
 
 [unix]
 like_system = Kaip sistemos

@@ -58,6 +58,8 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --target $TARGET --all-targets -- -D warnings
           cargo test --locked --target $TARGET
+          # Only prints what GitHub answers, so that a hiccup there fails nothing.
+          cargo test --locked --target $TARGET finds_the_newest -- --ignored --nocapture
           cargo build --locked --release --target $TARGET
       - name: Make the packages
         run: |
@@ -191,7 +193,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.zip dist/*.tar.gz dist/*.deb \
+          gh release create "$GITHUB_REF_NAME" dist/NovaGlance-Setup.exe dist/*.zip dist/*.tar.gz dist/*.deb \
             dist/*.rpm dist/*.pkg.tar.zst --verify-tag \
             --title "NovaGlance ${GITHUB_REF_NAME#v}" \
             --notes-file .github/release-notes.md --generate-notes

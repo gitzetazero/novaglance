@@ -58,6 +58,13 @@ language = Dil
 system = Windows ile aynı
 options = Seçenekler
 startup = Windows ile başlat
+daily = Güncellemeleri her gün denetle
+check = Güncellemeleri denetle
+update = Güncelleme var
+latest = Güncel
+checking = Denetleniyor…
+check_failed = Güncellemeler denetlenemedi
+later = Sonra tekrar deneyin
 
 [unix]
 like_system = Sistemle aynı

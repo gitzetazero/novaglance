@@ -59,6 +59,13 @@ language = اللغة
 system = مثل Windows
 options = الخيارات
 startup = التشغيل مع Windows
+daily = البحث عن تحديثات يوميًا
+check = البحث عن تحديثات
+update = يتوفر تحديث
+latest = محدّث
+checking = جارٍ البحث…
+check_failed = تعذّر البحث عن تحديثات
+later = حاول لاحقًا
 
 [unix]
 like_system = مثل النظام

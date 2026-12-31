@@ -59,6 +59,13 @@ language = भाषा
 system = Windows जैसी
 options = विकल्प
 startup = Windows के साथ शुरू करें
+daily = रोज़ अपडेट जाँचें
+check = अपडेट जाँचें
+update = अपडेट उपलब्ध है
+latest = अप टू डेट
+checking = जाँच हो रही है…
+check_failed = अपडेट की जाँच नहीं हो सकी
+later = बाद में कोशिश करें
 
 [unix]
 like_system = सिस्टम जैसी

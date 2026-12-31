@@ -4,6 +4,7 @@ use crate::alerts::Notice;
 use crate::lang::words;
 use crate::protocol::{Power, Radio, Setting};
 use crate::session::Link;
+use crate::update::Version;
 
 /// A short UTF-16 string on the stack, always zero-terminated.
 #[derive(Clone, Copy)]
@@ -68,6 +69,13 @@ impl Text {
     }
 }
 
+/// Such as "NovaGlance 1.2.3".
+pub fn version(version: Version) -> Text {
+    let [major, minor, patch] = version.parts();
+    let text = Text::new("NovaGlance ").number(major.into()).str(".");
+    text.number(minor.into()).str(".").number(patch.into())
+}
+
 pub fn power(power: Power) -> &'static str {
     match power {
         Power::Charging => words().charging,
@@ -103,6 +111,9 @@ pub fn notice(notice: Notice) -> (Text, Text) {
             return (Text::fill(w.charged, n.into()), Text::new(w.enough_tip));
         }
         Notice::Full => (w.full, Text::new(w.full_tip)),
+        Notice::Update(new) => (w.update, version(new)),
+        Notice::UpToDate => (w.latest, version(Version::CURRENT)),
+        Notice::NotChecked => (w.check_failed, Text::new(w.later)),
     };
     (Text::new(headline), detail)
 }

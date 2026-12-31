@@ -58,6 +58,13 @@ language = Wika
 system = Katulad ng Windows
 options = Mga opsyon
 startup = Magsimula kasabay ng Windows
+daily = Tumingin ng update araw-araw
+check = Tumingin ng update
+update = May bagong update
+latest = Pinakabago na
+checking = Tinitingnan…
+check_failed = Hindi makatingin ng update
+later = Subukan mamaya
 
 [unix]
 like_system = Katulad ng system

@@ -29,6 +29,7 @@ use crate::paint::{self, Align, Font, Photo, Picture, Scheme, font};
 use crate::protocol::{Power, Radio, Setting};
 use crate::session::{Link, Session};
 use crate::startup;
+use crate::update::Update;
 use crate::view::{self, Text};
 
 /// Something that reacts to the pointer.
@@ -40,6 +41,8 @@ pub enum Target {
     /// Opens the options, or goes back from them.
     Options,
     Startup,
+    Daily,
+    Update,
     /// 0 for the same as Windows, otherwise one more than in `lang::ALL`.
     Language(usize),
     /// A position in `Setting::values`.
@@ -52,6 +55,7 @@ pub const CLASS: *const u16 = w!("NovaGlance.Details");
 const WIDTH: f32 = 400.0;
 const HEIGHT: f32 = 680.0;
 const HEIGHT_AWAY: f32 = 252.0;
+const HEIGHT_OPTIONS: f32 = 700.0;
 /// Shown while there is no tray icon, and so no menu to quit from.
 const QUIT: Rect = Rect::new(248.0, 202.0, 136.0, 36.0);
 const OPTIONS: Rect = Rect::new(302.0, 10.0, 40.0, 40.0);
@@ -62,7 +66,13 @@ const TRACK_LEFT: f32 = 38.0;
 const TRACK_WIDTH: f32 = 324.0;
 /// Where the switches end.
 const RIGHT: f32 = 368.0;
-const STARTUP: Rect = Rect::new(16.0, 60.0, 368.0, 56.0);
+/// The rows above the languages, in the order of the keyboard.
+const ROWS: [(Target, Rect); 3] = [
+    (Target::Startup, Rect::new(16.0, 60.0, 368.0, 44.0)),
+    (Target::Daily, Rect::new(16.0, 108.0, 368.0, 44.0)),
+    (Target::Update, Rect::new(16.0, 156.0, 368.0, 44.0)),
+];
+const LANGUAGES: Rect = Rect::new(16.0, 208.0, 368.0, 476.0);
 const COLUMNS: usize = 3;
 
 pub static HEADSET: Photo = Photo::new(include_bytes!(concat!(
@@ -101,15 +111,17 @@ fn button(setting: Setting, position: usize) -> Rect {
 fn language(choice: usize) -> Rect {
     let Some(index) = choice.checked_sub(1) else {
         // The same as Windows: next to the heading.
-        return Rect::new(194.0, 134.0, 182.0, 30.0);
+        return Rect::new(194.0, 213.0, 182.0, 28.0);
     };
     let (column, line) = (index % COLUMNS, index / COLUMNS);
     let left = 24.0 + column as f32 * 118.0;
-    Rect::new(left, 166.0 + line as f32 * 35.0, 116.0, 32.0)
+    Rect::new(left, 244.0 + line as f32 * 31.0, 116.0, 28.0)
 }
 
 fn height(session: &Session) -> f32 {
-    if session.connected() || APP.options_open.get() {
+    if APP.options_open.get() {
+        HEIGHT_OPTIONS
+    } else if session.connected() {
         HEIGHT
     } else {
         HEIGHT_AWAY
@@ -137,6 +149,7 @@ pub struct Panel {
     /// 0 the headset, 1 the options.
     page: Motion,
     startup: Motion,
+    daily: Motion,
     closing: bool,
     animated: bool,
     /// Resting place of the bottom left corner on the screen.
@@ -158,6 +171,7 @@ impl Panel {
             turn: STILL,
             page: STILL,
             startup: STILL,
+            daily: STILL,
             closing: false,
             animated: false,
             left: 0,
@@ -175,6 +189,7 @@ impl Panel {
             self.turn,
             self.page,
             self.startup,
+            self.daily,
         ]
         .iter()
         .chain(&self.settings)
@@ -211,6 +226,8 @@ impl Panel {
         self.page.aim(page, now, normal);
         let startup = APP.startup.get() as u8 as f32;
         self.startup.aim(startup, now, normal);
+        let daily = APP.daily.get() as u8 as f32;
+        self.daily.aim(daily, now, normal);
         let target = APP.hover.get();
         if target == Target::Nothing {
             self.hover.aim(0.0, now, normal);
@@ -435,8 +452,8 @@ fn target_at(x: f32, y: f32) -> Target {
         if BACK.contains(x, y) {
             return Target::Options;
         }
-        if STARTUP.contains(x, y) {
-            return Target::Startup;
+        if let Some(row) = ROWS.iter().find(|row| row.1.contains(x, y)) {
+            return row.0;
         }
         return (0..=lang::ALL.len())
             .find(|&choice| language(choice).contains(x, y))
@@ -507,6 +524,11 @@ fn press(window: HWND, target: Target) {
             crate::change_startup(!APP.startup.get());
             sync(window);
         }
+        Target::Daily => {
+            crate::change_daily(!APP.daily.get());
+            sync(window);
+        }
+        Target::Update => crate::update_picked(),
         Target::Language(choice) => crate::change_language(choice),
         Target::Value(setting, position) if is_slider(setting) => {
             APP.focus.set(None);
@@ -546,9 +568,11 @@ fn show_options(window: HWND, open: bool) {
     sync(window);
 }
 
-/// Keys on the options page: first the switch, then the languages.
+/// Keys on the options page: first the rows, then the languages.
 fn options_key(window: HWND, key: VIRTUAL_KEY) {
-    let last = lang::ALL.len() + 1;
+    // Where the choice "Same as Windows" is; the languages follow.
+    const SYSTEM: usize = ROWS.len();
+    let last = SYSTEM + lang::ALL.len();
     let at = APP.option_focus.get();
     // SAFETY: no pointers involved.
     let back = unsafe { GetKeyState(VK_SHIFT as i32) } < 0;
@@ -560,17 +584,15 @@ fn options_key(window: HWND, key: VIRTUAL_KEY) {
         VK_TAB => next(1),
         VK_LEFT => next(if rtl { 1 } else { -1 }),
         VK_RIGHT => next(if rtl { -1 } else { 1 }),
-        // From the switch, down leads to the first language.
-        VK_DOWN if at == Some(0) => 1,
-        VK_DOWN if at == Some(1) => 2,
-        VK_UP if matches!(at, Some(2..=4)) => 1,
-        VK_UP if at == Some(1) => 0,
+        VK_DOWN if at.is_some_and(|at| at <= SYSTEM) => next(1),
+        VK_UP if at.is_some_and(|at| at <= SYSTEM) => next(-1),
+        VK_UP if at.is_some_and(|at| at <= SYSTEM + COLUMNS) => SYSTEM,
         VK_UP => next(-(COLUMNS as isize)),
         VK_DOWN => next(COLUMNS as isize),
         VK_SPACE | VK_RETURN => {
             match at {
-                Some(0) => press(window, Target::Startup),
-                Some(at) => press(window, Target::Language(at - 1)),
+                Some(at) if at < SYSTEM => press(window, ROWS[at].0),
+                Some(at) => press(window, Target::Language(at - SYSTEM)),
                 None => {}
             }
             return;
@@ -755,24 +777,36 @@ fn draw_options(p: &mut Picture, c: &Scheme, panel: &Panel, now: u64) {
     );
 
     let focus = APP.option_focus.get();
-    let lit = if focus == Some(0) {
-        1.0
-    } else {
-        panel.glow(Target::Startup, now) * 0.5
-    };
-    p.shape(STARTUP, 24.0, mix(c.container, c.track, lit));
-    let r = Rect::new(36.0, STARTUP.y, 260.0, STARTUP.h);
-    line(p, words.startup, r, 14.0, 400, Align::Left, c.on_surface);
-    draw_switch(p, c, STARTUP.y + 2.0, panel.startup.at(now));
+    for (at, (target, place)) in ROWS.into_iter().enumerate() {
+        let lit = if focus == Some(at) {
+            1.0
+        } else {
+            panel.glow(target, now) * 0.5
+        };
+        p.shape(place, 22.0, mix(c.container, c.track, lit));
+        let r = Rect::new(36.0, place.y, 260.0, place.h);
+        let switch = place.y - 4.0;
+        match target {
+            Target::Startup => {
+                line(p, words.startup, r, 14.0, 400, Align::Left, c.on_surface);
+                draw_switch(p, c, switch, panel.startup.at(now));
+            }
+            Target::Daily => {
+                line(p, words.daily, r, 14.0, 400, Align::Left, c.on_surface);
+                draw_switch(p, c, switch, panel.daily.at(now));
+            }
+            _ => draw_update(p, c, place),
+        }
+    }
 
-    p.shape(Rect::new(16.0, 128.0, 368.0, 536.0), 24.0, c.container);
-    let r = Rect::new(36.0, 136.0, 150.0, 26.0);
+    p.shape(LANGUAGES, 24.0, c.container);
+    let r = Rect::new(36.0, LANGUAGES.y + 6.0, 150.0, 26.0);
     line(p, words.language, r, 14.0, 600, Align::Left, c.primary);
     let chosen = APP.language.get();
     for choice in 0..=lang::ALL.len() {
         let r = language(choice);
         let entry = choice.checked_sub(1).map(|index| &lang::ALL[index]);
-        let glow = if focus == Some(choice + 1) {
+        let glow = if focus == Some(choice + ROWS.len()) {
             1.0
         } else {
             panel.glow(Target::Language(choice), now)
@@ -793,6 +827,23 @@ fn draw_options(p: &mut Picture, c: &Scheme, panel: &Panel, now: u64) {
         let inside = Rect::new(r.x + 6.0, r.y, r.w - 12.0, r.h);
         p.text(text.units(), inside, size, Align::Center, ink, false);
     }
+}
+
+/// The button that looks for a new version, and what is known about one.
+fn draw_update(p: &mut Picture, c: &Scheme, place: Rect) {
+    let words = lang::words();
+    let (label, ink, news) = match APP.update.get() {
+        Update::Unknown => (words.check, c.on_surface, Text::new("")),
+        Update::Checking => (words.check, c.on_surface, Text::new(words.checking)),
+        Update::Latest => (words.check, c.on_surface, Text::new(words.latest)),
+        Update::Failed => (words.check, c.on_surface, Text::new(words.later)),
+        Update::Newer(version) => (words.update, c.primary, view::version(version)),
+    };
+    let left = Rect::new(36.0, place.y, 186.0, place.h);
+    line(p, label, left, 14.0, 400, Align::Left, ink);
+    let right = Rect::new(RIGHT - 138.0, place.y, 138.0, place.h);
+    let size = font(13.0, 600);
+    p.text(news.units(), right, size, Align::Right, c.primary, false);
 }
 
 fn draw_headset(p: &mut Picture, c: &Scheme, session: &Session, panel: &Panel, now: u64) {
@@ -1012,6 +1063,7 @@ fn draw_switch(p: &mut Picture, c: &Scheme, top: f32, on: f32) {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::update::Version;
 
     /// The panel in the language in use: the headset, the options, and the
     /// panel without a headset, which has the longest texts.
@@ -1021,18 +1073,31 @@ pub mod tests {
             p.fade = Motion::still(1.0);
             p.level = Motion::still(72.0);
             p.startup = Motion::still(1.0);
+            p.daily = Motion::still(1.0);
             for setting in Setting::ALL {
                 let at = setting.position(session.value(setting).unwrap());
                 p.settings[setting as usize] = Motion::still(at as f32);
             }
         };
         let mut pictures = Vec::new();
-        for options in [false, true] {
+        let states = [
+            Update::Unknown,
+            Update::Checking,
+            Update::Latest,
+            Update::Failed,
+            Update::Newer(Version(0x0A0A0A)),
+        ];
+        for (options, update) in [(false, Update::Unknown)]
+            .into_iter()
+            .chain(states.map(|state| (true, state)))
+        {
             APP.options_open.set(options);
+            APP.update.set(update);
             let mut panel = Panel::new();
             still(&mut panel);
             panel.page = Motion::still(options as u8 as f32);
-            let mut p = Picture::new(WIDTH as i32, HEIGHT as i32, 1.0).unwrap();
+            let height = height(&session) as i32;
+            let mut p = Picture::new(WIDTH as i32, height, 1.0).unwrap();
             draw(&mut p, c, &session, &panel, 0);
             pictures.push(p);
         }

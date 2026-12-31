@@ -11,6 +11,7 @@ use crate::life::Life;
 use crate::protocol::{Query, Report, Setting};
 use crate::session::{Link, Session, Step};
 use crate::sound::Sound;
+use crate::update::{self, Update, Version};
 
 pub const POLL: Duration = Duration::from_secs(10);
 const REPLY: Duration = Duration::from_secs(1);
@@ -53,6 +54,13 @@ pub trait Screen {
     fn save(&mut self, life: &Life);
     fn choose_language(&mut self, choice: usize);
     fn start_at_login(&mut self, on: bool);
+    fn check_daily(&mut self, on: bool);
+    /// Has the newest version sent as `Message::Checked`.
+    fn look_for_update(&mut self, answer: Sender<Message>);
+    fn open_update(&mut self);
+    /// The last version there was a popup about.
+    fn told(&mut self) -> Version;
+    fn save_told(&mut self, version: Version);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -64,6 +72,12 @@ pub enum Message {
     /// 0 is the system's language; others are entries of `lang::ALL`, plus 1.
     Language(usize),
     Startup(bool),
+    /// Whether to check for updates every day.
+    Daily(bool),
+    /// Opens the page of a new version, or looks for one.
+    Update,
+    /// The newest version, or `None` if there was no answer.
+    Checked(Option<Version>),
     Quit,
 }
 
@@ -74,6 +88,8 @@ pub struct State {
     pub life: Life,
     pub language: usize,
     pub startup: bool,
+    pub daily: bool,
+    pub update: Update,
 }
 
 pub struct Core<U: Usb, S: Screen> {
@@ -89,6 +105,10 @@ pub struct Core<U: Usb, S: Screen> {
     started: Instant,
     /// Asks for the settings too, not just the status.
     everything: bool,
+    /// Whether the user is waiting for a check for updates.
+    update_asked: bool,
+    /// When to look for one next.
+    next_check: Instant,
 }
 
 impl<U: Usb, S: Screen> Core<U, S> {
@@ -105,6 +125,8 @@ impl<U: Usb, S: Screen> Core<U, S> {
             charge: Charge::new(),
             started: Instant::now(),
             everything: true,
+            update_asked: false,
+            next_check: Instant::now() + Duration::from_millis(update::FIRST_MS),
         }
     }
 
@@ -119,7 +141,10 @@ impl<U: Usb, S: Screen> Core<U, S> {
                     next = next.min(Instant::now() + SETTLE);
                 }
                 Ok(message) => next = Instant::now() + self.handle(message),
-                Err(RecvTimeoutError::Timeout) => next = Instant::now() + self.refresh(),
+                Err(RecvTimeoutError::Timeout) => {
+                    next = Instant::now() + self.refresh();
+                    self.check_daily();
+                }
             }
         }
     }
@@ -150,10 +175,57 @@ impl<U: Usb, S: Screen> Core<U, S> {
                 self.screen.start_at_login(on);
                 self.screen.play(Sound::Startup(on));
             }
+            Message::Daily(on) => {
+                self.state.daily = on;
+                self.screen.check_daily(on);
+                self.screen.play(Sound::Daily(on));
+            }
+            Message::Update => {
+                if let Update::Newer(_) = self.state.update {
+                    self.screen.open_update();
+                } else {
+                    self.update_asked = true;
+                    self.state.update = Update::Checking;
+                    self.look_for_update();
+                }
+            }
+            Message::Checked(answer) => self.checked(answer),
             Message::Refresh => self.everything = true,
             Message::News | Message::Quit => {}
         }
         self.refresh()
+    }
+
+    fn look_for_update(&mut self) {
+        self.next_check = Instant::now() + Duration::from_millis(update::RETRY_MS);
+        self.screen.look_for_update(self.news.clone());
+    }
+
+    /// Called together with the check of the headset, so that it needs no
+    /// waking up of its own.
+    fn check_daily(&mut self) {
+        if self.state.daily && Instant::now() >= self.next_check {
+            self.look_for_update();
+        }
+    }
+
+    fn checked(&mut self, answer: Option<Version>) {
+        let asked = std::mem::take(&mut self.update_asked);
+        let told = self.screen.told();
+        let (now, notice) = self.state.update.answered(answer, asked, told);
+        self.state.update = now;
+        if answer.is_some() {
+            self.next_check = Instant::now() + Duration::from_millis(update::DAY_MS);
+        }
+        if let Update::Newer(version) = now {
+            self.screen.save_told(version);
+        }
+        if let Some(notice) = notice {
+            self.screen.popup(notice);
+        }
+        if let Some(Notice::Update(_)) = notice {
+            self.screen.play(Sound::Update);
+        }
     }
 
     /// Connects if needed and asks the headset for its current state.
@@ -288,6 +360,9 @@ mod tests {
         updates: Vec<State>,
         popups: Vec<Notice>,
         sounds: Vec<Sound>,
+        looks: usize,
+        opened: usize,
+        told: u32,
     }
 
     impl Screen for Paper {
@@ -303,6 +378,19 @@ mod tests {
         fn save(&mut self, _: &Life) {}
         fn choose_language(&mut self, _: usize) {}
         fn start_at_login(&mut self, _: bool) {}
+        fn check_daily(&mut self, _: bool) {}
+        fn look_for_update(&mut self, _: Sender<Message>) {
+            self.looks += 1;
+        }
+        fn open_update(&mut self) {
+            self.opened += 1;
+        }
+        fn told(&mut self) -> Version {
+            Version(self.told)
+        }
+        fn save_told(&mut self, version: Version) {
+            self.told = version.0;
+        }
     }
 
     fn start() -> (Fake, Core<Fake, Paper>) {
@@ -312,6 +400,8 @@ mod tests {
             life: Life::new(),
             language: 0,
             startup: false,
+            daily: true,
+            update: Update::Unknown,
         };
         let news = channel().0;
         let mut core = Core::new(headset.clone(), Paper::default(), news, state);
@@ -377,6 +467,38 @@ mod tests {
         headset.0.lock().unwrap().plugged_in = true;
         core.refresh();
         assert_eq!(core.screen.popups[4], Notice::Connected(74));
+    }
+
+    #[test]
+    fn looks_for_updates_when_asked_and_when_due() {
+        let (_, mut core) = start();
+        let next = Version(Version::CURRENT.0 + 1);
+        core.check_daily();
+        assert_eq!(core.screen.looks, 0, "too early");
+        core.next_check = Instant::now();
+        core.state.daily = false;
+        core.check_daily();
+        assert_eq!(core.screen.looks, 0, "switched off");
+        core.state.daily = true;
+        core.check_daily();
+        core.check_daily();
+        assert_eq!(core.screen.looks, 1);
+        core.handle(Message::Checked(None));
+        assert!(core.screen.popups.is_empty());
+
+        core.handle(Message::Update);
+        assert_eq!(core.state.update, Update::Checking);
+        core.handle(Message::Checked(Some(Version::CURRENT)));
+        assert_eq!(core.screen.popups, [Notice::UpToDate]);
+        assert!(core.screen.sounds.is_empty());
+
+        for _ in 0..2 {
+            core.handle(Message::Checked(Some(next)));
+        }
+        assert_eq!(core.screen.popups[1..], [Notice::Update(next)]);
+        assert_eq!(core.screen.sounds, [Sound::Update]);
+        core.handle(Message::Update);
+        assert_eq!((core.screen.looks, core.screen.opened), (2, 1));
     }
 
     #[test]

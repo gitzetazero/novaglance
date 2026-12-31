@@ -58,6 +58,13 @@ language = Taal
 system = Zelfde als Windows
 options = Opties
 startup = Starten met Windows
+daily = Dagelijks op updates controleren
+check = Controleren op updates
+update = Update beschikbaar
+latest = Bijgewerkt
+checking = Controleren…
+check_failed = Kan niet op updates controleren
+later = Probeer het later
 
 [unix]
 like_system = Zelfde als het systeem

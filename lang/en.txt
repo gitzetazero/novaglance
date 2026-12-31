@@ -58,6 +58,13 @@ language = Language
 system = Same as Windows
 options = Options
 startup = Start with Windows
+daily = Check for updates daily
+check = Check for updates
+update = Update available
+latest = Up to date
+checking = Checking…
+check_failed = Couldn't check for updates
+later = Try again later
 
 [unix]
 like_system = Same as the system

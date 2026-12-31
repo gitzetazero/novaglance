@@ -13,6 +13,7 @@ mod canvas;
 mod charge;
 mod chime;
 mod digits;
+mod helper;
 mod hid;
 mod lang;
 mod life;
@@ -24,6 +25,7 @@ mod session;
 mod sound;
 mod startup;
 mod tray;
+mod update;
 mod view;
 mod window;
 
@@ -35,8 +37,8 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW};
 use windows_sys::Win32::System::Registry::{
-    HKEY_CURRENT_USER, REG_BINARY, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegGetValueW,
-    RegSetKeyValueW,
+    HKEY_CURRENT_USER, REG_BINARY, REG_DWORD, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD,
+    RRF_RT_REG_SZ, RegGetValueW, RegSetKeyValueW,
 };
 use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 use windows_sys::Win32::System::Threading::{
@@ -50,12 +52,13 @@ use windows_sys::Win32::UI::Shell::{NIN_SELECT, NINF_KEY};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::w;
 
-use alerts::Alerts;
+use alerts::{Alerts, Notice};
 use charge::Charge;
 use life::Life;
 use protocol::{Query, Setting};
 use session::{Session, Step};
 use sound::Sound;
+use update::{Update, Version};
 use view::Text;
 use window::{Panel, Target};
 
@@ -88,10 +91,16 @@ pub struct App {
     options_open: Cell<bool>,
     /// 0 for the same as Windows, otherwise one more than in `lang::ALL`.
     language: Cell<usize>,
-    /// The option chosen with the keyboard: the switch, then the languages.
+    /// The option chosen with the keyboard: the rows, then the languages.
     option_focus: Cell<Option<usize>>,
     /// Whether Windows starts the program. Read when the options open.
     startup: Cell<bool>,
+    update: Cell<Update>,
+    /// Whether the user is waiting for a check for updates.
+    update_asked: Cell<bool>,
+    /// Whether to check for updates every day, and when to do so next.
+    daily: Cell<bool>,
+    next_check: Cell<u64>,
     taskbar_created: Cell<u32>,
 }
 
@@ -119,12 +128,18 @@ pub static APP: App = App {
     language: Cell::new(0),
     option_focus: Cell::new(None),
     startup: Cell::new(false),
+    update: Cell::new(Update::Unknown),
+    update_asked: Cell::new(false),
+    daily: Cell::new(true),
+    next_check: Cell::new(0),
     taskbar_created: Cell::new(0),
 };
 
 const OWNER_CLASS: *const u16 = w!("NovaGlance.Tray");
 /// Sent by a second copy before it exits.
 const OPEN: u32 = WM_APP + 1;
+/// Sent by the copy that checks for updates, with the newest version.
+const CHECKED: u32 = WM_APP + 2;
 
 const TIMER_POLL: usize = 1;
 const TIMER_REPLY: usize = 2;
@@ -142,6 +157,7 @@ const SAME_CLICK_MS: u64 = 400;
 const MENU_OPEN: usize = 1;
 const MENU_REFRESH: usize = 2;
 const MENU_QUIT: usize = 3;
+const MENU_UPDATE: usize = 4;
 
 #[cfg(not(test))]
 use windows_sys::Win32::System::Threading::ExitProcess;
@@ -161,6 +177,10 @@ extern "C" fn main(count: i32, arguments: *const *const core::ffi::c_char) -> i3
     if count == 3 && argument(1) == c"--sound" {
         let code = argument(2).to_str().ok().and_then(|code| code.parse().ok());
         chime::play_code(code.unwrap_or(u16::MAX));
+    } else if count == 2 && argument(1) == c"--update" {
+        helper::check();
+    } else if count == 2 && argument(1) == c"--download" {
+        helper::open_page();
     } else {
         run();
     }
@@ -230,6 +250,8 @@ fn run() {
     }
     load_battery_life();
     load_language();
+    APP.daily.set(load_number(CHECK_DAILY).unwrap_or(1) != 0);
+    APP.next_check.set(paint::now() + update::FIRST_MS);
     refresh();
     release_memory();
     wait_for_events();
@@ -451,6 +473,103 @@ fn load_battery_life() {
     }
 }
 
+const CHECK_DAILY: *const u16 = w!("CheckForUpdates");
+/// The last new version there was a popup about.
+const TOLD: *const u16 = w!("ToldVersion");
+
+fn load_number(name: *const u16) -> Option<u32> {
+    let (mut value, mut size) = (0u32, 4);
+    // SAFETY: Windows writes at most `size` bytes into `value`.
+    let result = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            REGISTRY,
+            name,
+            RRF_RT_REG_DWORD,
+            null_mut(),
+            (&raw mut value).cast(),
+            &mut size,
+        )
+    };
+    (result == 0).then_some(value)
+}
+
+fn save_number(name: *const u16, value: u32) {
+    // SAFETY: `value` has the 4 bytes passed along.
+    unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            REGISTRY,
+            name,
+            REG_DWORD,
+            (&raw const value).cast(),
+            4,
+        );
+    }
+}
+
+pub fn change_daily(on: bool) {
+    APP.daily.set(on);
+    save_number(CHECK_DAILY, on as u32);
+    Sound::Daily(on).play();
+}
+
+/// Opens the page of a new version if there is one, or else looks for one.
+pub fn update_picked() {
+    if let Update::Newer(_) = APP.update.get() {
+        helper::start(Text::new("NovaGlance --download"));
+        return;
+    }
+    APP.update_asked.set(true);
+    APP.update.set(Update::Checking);
+    check_for_update();
+    show_update();
+}
+
+fn check_for_update() {
+    APP.next_check.set(paint::now() + update::RETRY_MS);
+    if !helper::start(Text::new("NovaGlance --update")) {
+        update_checked(None);
+    }
+}
+
+/// Called together with the check of the headset, so that it needs no
+/// waking up of its own.
+fn check_daily() {
+    if APP.daily.get() && paint::now() >= APP.next_check.get() {
+        check_for_update();
+    }
+}
+
+fn update_checked(answer: Option<Version>) {
+    let asked = APP.update_asked.replace(false);
+    let told = Version(load_number(TOLD).unwrap_or(0));
+    let (now, notice) = APP.update.get().answered(answer, asked, told);
+    APP.update.set(now);
+    if answer.is_some() {
+        APP.next_check.set(paint::now() + update::DAY_MS);
+    }
+    if let Update::Newer(version) = now {
+        save_number(TOLD, version.0);
+    }
+    show_update();
+    // The options already show the answer.
+    let on_screen = window::is_open() && APP.options_open.get();
+    if let Some(notice) = notice.filter(|_| !on_screen) {
+        popup::show(notice);
+    }
+    if let Some(Notice::Update(_)) = notice {
+        Sound::Update.play();
+    }
+}
+
+fn show_update() {
+    let window = APP.window.get();
+    if !window.is_null() {
+        window::sync(window);
+    }
+}
+
 const LANGUAGE: *const u16 = w!("Language");
 
 fn use_language(choice: usize) {
@@ -591,6 +710,8 @@ fn show_menu() {
         let words = lang::words();
         add(MENU_OPEN, words.open);
         add(MENU_REFRESH, words.refresh);
+        let newer = matches!(APP.update.get(), Update::Newer(_));
+        add(MENU_UPDATE, if newer { words.update } else { words.check });
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         add(MENU_QUIT, words.quit);
         SetMenuDefaultItem(menu, MENU_OPEN as u32, 0);
@@ -614,6 +735,7 @@ fn show_menu() {
         match chosen as usize {
             MENU_OPEN => open_window(),
             MENU_REFRESH => refresh(),
+            MENU_UPDATE => update_picked(),
             MENU_QUIT => quit(),
             _ => {}
         }
@@ -629,8 +751,12 @@ unsafe extern "system" fn owner_procedure(window: HWND, msg: u32, w: WPARAM, l: 
             _ => {}
         },
         OPEN => open_window(),
+        CHECKED => update_checked((w != 0).then_some(Version(w as u32))),
         WM_TIMER => match w {
-            TIMER_POLL => refresh(),
+            TIMER_POLL => {
+                refresh();
+                check_daily();
+            }
             TIMER_SETTLE => {
                 stop_timer(TIMER_SETTLE);
                 refresh();

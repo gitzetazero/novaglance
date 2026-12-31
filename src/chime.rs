@@ -4,20 +4,19 @@
 //! sound. So a second copy of the program plays each one and then ends.
 
 use core::mem::{transmute, zeroed};
-use core::ptr::{null, null_mut};
-use windows_sys::Win32::Foundation::{CloseHandle, FreeLibrary, HMODULE};
+use core::ptr::null_mut;
+use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
 use windows_sys::Win32::Media::Audio::{
     HWAVEOUT, WAVE_FORMAT_PCM, WAVE_MAPPER, WAVEFORMATEX, WAVEHDR, WAVEOUTCAPSW,
 };
 use windows_sys::Win32::System::LibraryLoader::{
-    GetModuleFileNameW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HEAP_ZERO_MEMORY, HeapAlloc, HeapFree};
-use windows_sys::Win32::System::Threading::{
-    CreateProcessW, PROCESS_INFORMATION, STARTF_FORCEOFFFEEDBACK, STARTUPINFOW, Sleep,
-};
+use windows_sys::Win32::System::Threading::Sleep;
 use windows_sys::{s, w};
 
+use crate::helper;
 use crate::protocol::Setting;
 use crate::sound::{RATE, SAMPLES, Sound};
 use crate::view::Text;
@@ -30,6 +29,8 @@ impl Sound {
     fn code(self) -> u16 {
         match self {
             Sound::Option(setting, position) => 16 + ((setting as u16) << 8) + position as u16,
+            Sound::Update => 12,
+            Sound::Daily(on) => 10 + on as u16,
             Sound::Startup(on) => 8 + on as u16,
             Sound::Language => 7,
             Sound::Full => 6,
@@ -53,6 +54,8 @@ impl Sound {
             6 => Sound::Full,
             7 => Sound::Language,
             8 | 9 => Sound::Startup(code == 9),
+            10 | 11 => Sound::Daily(code == 11),
+            12 => Sound::Update,
             _ => {
                 let code = code.checked_sub(16)?;
                 let setting = *Setting::ALL.iter().find(|&&s| s as u16 == code >> 8)?;
@@ -65,35 +68,7 @@ impl Sound {
 
     /// Starts a copy of this program that plays the sound.
     pub fn play(self) {
-        let mut program = [0u16; 1024];
-        let command = Text::new("NovaGlance --sound ").number(self.code());
-        let mut line = [0u16; 64];
-        command.copy_to(&mut line);
-        // SAFETY: both texts end in a zero, and both handles are closed.
-        unsafe {
-            GetModuleFileNameW(null_mut(), program.as_mut_ptr(), program.len() as u32 - 1);
-            let mut start: STARTUPINFOW = zeroed();
-            start.cb = size_of::<STARTUPINFOW>() as u32;
-            // No waiting cursor.
-            start.dwFlags = STARTF_FORCEOFFFEEDBACK;
-            let mut started: PROCESS_INFORMATION = zeroed();
-            let made = CreateProcessW(
-                program.as_ptr(),
-                line.as_mut_ptr(),
-                null(),
-                null(),
-                0,
-                0,
-                null(),
-                null(),
-                &start,
-                &mut started,
-            );
-            if made != 0 {
-                CloseHandle(started.hThread);
-                CloseHandle(started.hProcess);
-            }
-        }
+        helper::start(Text::new("NovaGlance --sound ").number(self.code()));
     }
 }
 
@@ -167,7 +142,6 @@ struct Playing {
     count: usize,
 }
 
-/// A playing sound. Dropping it stops the sound and frees everything.
 /// What the copy does: plays the sound with this code and waits for its end.
 pub fn play_code(code: u16) {
     let playing = Sound::from_code(code).and_then(Chime::play);
@@ -177,6 +151,7 @@ pub fn play_code(code: u16) {
     }
 }
 
+/// A playing sound. Dropping it stops the sound and frees everything.
 struct Chime {
     library: Library,
     playing: *mut Playing,

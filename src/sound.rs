@@ -16,6 +16,9 @@ pub enum Sound {
     Option(Setting, u8),
     Startup(bool),
     Language,
+    /// Checking for updates every day was switched on or off.
+    Daily(bool),
+    Update,
 }
 
 impl From<Notice> for Sound {
@@ -28,6 +31,7 @@ impl From<Notice> for Sound {
             Notice::Unplugged(_) => Sound::Unplugged,
             Notice::Enough(_) => Sound::Enough,
             Notice::Full => Sound::Full,
+            Notice::Update(_) | Notice::UpToDate | Notice::NotChecked => Sound::Update,
         }
     }
 }
@@ -68,6 +72,10 @@ impl Sound {
             Sound::Startup(true) => two((0, D5), (1_544, D6)),
             Sound::Startup(false) => two((0, D6), (1_544, D5)),
             Sound::Language => three((0, 659.0), (1_100, G5), (2_200, 988.0)),
+            Sound::Daily(true) => two((0, G5), (1_544, 1318.5)),
+            Sound::Daily(false) => two((0, 1318.5), (1_544, G5)),
+            // A little fanfare.
+            Sound::Update => [(0, G5), (1_764, G5), (3_528, 988.0), (5_292, 1318.5)],
             Sound::Option(setting, position) => option(setting, position.into()),
         }
     }
@@ -134,7 +142,7 @@ fn add(out: &mut [i16], hertz: f32, mut volume: f32, decay: f32) {
 pub mod tests {
     use super::*;
 
-    pub const MESSAGES: [Sound; 10] = [
+    pub const MESSAGES: [Sound; 13] = [
         Sound::Connected,
         Sound::Disconnected,
         Sound::LowBattery,
@@ -145,6 +153,9 @@ pub mod tests {
         Sound::Startup(true),
         Sound::Startup(false),
         Sound::Language,
+        Sound::Daily(true),
+        Sound::Daily(false),
+        Sound::Update,
     ];
 
     pub fn all() -> Vec<Sound> {

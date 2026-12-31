@@ -58,6 +58,13 @@ language = Jazyk
 system = Rovnaký ako Windows
 options = Možnosti
 startup = Spúšťať s Windows
+daily = Denne hľadať aktualizácie
+check = Vyhľadať aktualizácie
+update = Dostupná aktualizácia
+latest = Aktuálne
+checking = Hľadá sa…
+check_failed = Aktualizácie sa nepodarilo vyhľadať
+later = Skúste to neskôr
 
 [unix]
 like_system = Rovnaký ako systém

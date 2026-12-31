@@ -58,6 +58,13 @@ language = Γλώσσα
 system = Όπως τα Windows
 options = Επιλογές
 startup = Εκκίνηση με τα Windows
+daily = Καθημερινός έλεγχος για ενημερώσεις
+check = Έλεγχος για ενημερώσεις
+update = Διαθέσιμη ενημέρωση
+latest = Ενημερωμένο
+checking = Έλεγχος…
+check_failed = Δεν ήταν δυνατός ο έλεγχος για ενημερώσεις
+later = Δοκιμάστε αργότερα
 
 [unix]
 like_system = Όπως το σύστημα

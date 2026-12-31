@@ -58,6 +58,13 @@ language = Keel
 system = Sama mis Windowsis
 options = Valikud
 startup = Käivita koos Windowsiga
+daily = Otsi uuendusi iga päev
+check = Otsi uuendusi
+update = Uuendus on saadaval
+latest = Ajakohane
+checking = Otsimine…
+check_failed = Uuendusi ei saanud otsida
+later = Proovi hiljem uuesti
 
 [unix]
 like_system = Sama mis süsteemis

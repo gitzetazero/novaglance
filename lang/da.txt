@@ -58,6 +58,13 @@ language = Sprog
 system = Samme som Windows
 options = Indstillinger
 startup = Start med Windows
+daily = Søg efter opdateringer dagligt
+check = Søg efter opdateringer
+update = Opdatering klar
+latest = Opdateret
+checking = Søger…
+check_failed = Kunne ikke søge efter opdateringer
+later = Prøv igen senere
 
 [unix]
 like_system = Samme som systemet

@@ -59,6 +59,13 @@ language = 言語
 system = Windowsと同じ
 options = オプション
 startup = Windowsと同時に起動
+daily = 毎日更新を確認
+check = 更新を確認
+update = 更新があります
+latest = 最新です
+checking = 確認中…
+check_failed = 更新を確認できませんでした
+later = 後でもう一度お試しください
 
 [unix]
 like_system = システムと同じ

@@ -58,6 +58,13 @@ language = Limbă
 system = Ca în Windows
 options = Opțiuni
 startup = Pornește cu Windows
+daily = Caută actualizări zilnic
+check = Caută actualizări
+update = Actualizare disponibilă
+latest = Actualizat
+checking = Se caută…
+check_failed = Nu s-au putut căuta actualizări
+later = Încearcă mai târziu
 
 [unix]
 like_system = Ca în sistem

@@ -190,11 +190,22 @@ def main():
         return lambda: any(e[1].startswith(text) for e in menu())
 
     home = tempfile.mkdtemp()
+    # Pretend helpers, so that the test needs no network and no browser.
+    tools = os.path.join(home, "tools")
+    os.mkdir(tools)
+    opened = os.path.join(home, "opened")
+    page = "https://github.com/gitzetazero/novaglance/releases"
+    for name, does in (("curl", f"echo 'location: {page}/tag/v99.1.0'"),
+                       ("xdg-open", f"echo \"$1\" > {opened}")):
+        with open(os.path.join(tools, name), "w") as tool:
+            tool.write(f"#!/bin/sh\n{does}\n")
+        os.chmod(tool.name, 0o755)
     headset.plug_in()
     time.sleep(0.5)
     program = subprocess.Popen(
         [os.path.abspath(sys.argv[1])],
-        env={**os.environ, "HOME": home, "XDG_CONFIG_HOME": home, "LANG": "en_US.UTF-8"})
+        env={**os.environ, "HOME": home, "XDG_CONFIG_HOME": home, "LANG": "en_US.UTF-8",
+             "PATH": tools + ":" + os.environ["PATH"]})
     try:
         until("the icon registers", lambda: watcher.item)
         until("the battery shows", says("Nova 5: 60% · On battery"))
@@ -209,6 +220,14 @@ def main():
         until("the menu follows", says("Sidetone: 4 / 10"))
         click("Volume limiter")
         until("the switch works", lambda: headset.changes[1:] == [(0x27, 1)])
+
+        click("Check for updates")
+        until("a new version pops up", lambda: popups.shown ==
+              [("Update available", "NovaGlance 99.1.0", 1)])
+        until("the menu offers it", says("Update available: NovaGlance 99.1.0"))
+        click("Update available: NovaGlance 99.1.0")
+        until("its page opens", lambda: os.path.exists(opened) and
+              open(opened).read() == page + "/latest\n")
 
         headset.battery = 62
         headset.news()

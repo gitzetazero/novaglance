@@ -58,6 +58,13 @@ language = Kieli
 system = Sama kuin Windowsissa
 options = Asetukset
 startup = Käynnistä Windowsin mukana
+daily = Tarkista päivitykset päivittäin
+check = Tarkista päivitykset
+update = Päivitys saatavilla
+latest = Ajan tasalla
+checking = Tarkistetaan…
+check_failed = Päivityksiä ei voitu tarkistaa
+later = Yritä myöhemmin
 
 [unix]
 like_system = Sama kuin järjestelmässä

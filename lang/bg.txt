@@ -58,6 +58,13 @@ language = Език
 system = Като Windows
 options = Опции
 startup = Стартиране с Windows
+daily = Ежедневна проверка за актуализации
+check = Провери за актуализации
+update = Има актуализация
+latest = Актуално
+checking = Проверка…
+check_failed = Проверката за актуализации не успя
+later = Опитайте по-късно
 
 [unix]
 like_system = Като системата

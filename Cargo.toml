@@ -1,6 +1,6 @@
 [package]
 name = "novaglance"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 description = "A tiny Windows tray app that shows SteelSeries Arctis Nova 5 battery and settings"
 license = "MIT"

@@ -4,6 +4,7 @@ use crate::engine::{Message, State};
 use crate::lang::{self, words};
 use crate::protocol::{Radio, Setting};
 use crate::session::Link;
+use crate::update::Update;
 use crate::view::{self, Text};
 
 #[derive(Clone, PartialEq, Debug)]
@@ -61,6 +62,19 @@ pub fn items(state: &State) -> Vec<Item> {
             label: w.at_login.into(),
             on: state.startup,
             message: Message::Startup(!state.startup),
+        },
+        Item::Check {
+            label: w.daily.into(),
+            on: state.daily,
+            message: Message::Daily(!state.daily),
+        },
+        match state.update {
+            Update::Newer(version) => {
+                let label = format!("{}: {}", w.update, string(&view::version(version)));
+                Item::Action(label, Message::Update)
+            }
+            Update::Checking => Item::Line(w.checking.into()),
+            _ => Item::Action(w.check.into(), Message::Update),
         },
         Item::Action(w.refresh.into(), Message::Refresh),
         Item::Action(w.quit.into(), Message::Quit),

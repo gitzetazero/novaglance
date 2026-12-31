@@ -58,6 +58,13 @@ language = Ngôn ngữ
 system = Giống Windows
 options = Tùy chọn
 startup = Khởi động cùng Windows
+daily = Kiểm tra cập nhật hằng ngày
+check = Kiểm tra cập nhật
+update = Có bản cập nhật
+latest = Đã mới nhất
+checking = Đang kiểm tra…
+check_failed = Không thể kiểm tra cập nhật
+later = Thử lại sau
 
 [unix]
 like_system = Giống hệ thống

@@ -58,6 +58,13 @@ language = Jezik
 system = Kao Windows
 options = Mogućnosti
 startup = Pokreni uz Windows
+daily = Svaki dan traži ažuriranja
+check = Potraži ažuriranja
+update = Dostupno je ažuriranje
+latest = Ažurirano
+checking = Traženje…
+check_failed = Nije moguće potražiti ažuriranja
+later = Pokušajte kasnije
 
 [unix]
 like_system = Kao sustav

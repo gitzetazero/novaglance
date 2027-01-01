@@ -1,6 +1,6 @@
 //! What we know about the headset, and what to send it next.
 
-use crate::protocol::{Query, Radio, Report, Setting, status};
+use crate::protocol::{Query, Radio, Report, SAVE, Setting, status};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Link {
@@ -26,6 +26,8 @@ pub struct Session {
     values: [Option<u8>; Setting::COUNT],
     /// One bit per setting that still has to be sent.
     changed: u8,
+    /// Whether the headset was sent a change that it still has to keep.
+    unsaved: bool,
     /// One bit per entry of `Query::ALL`.
     queued: u8,
     waiting: Option<Query>,
@@ -37,6 +39,10 @@ const EVERYTHING: u8 = (1 << Query::ALL.len()) - 1;
 const STATUS: u8 = 1;
 /// One lost answer is no reason to report a disconnected headset.
 const TRIES: u8 = 3;
+/// How long to wait after the last change before having the headset keep it.
+/// Dragging a slider then writes to its memory only once. A new wireless mode
+/// restarts the headset after about 4 seconds, so it must be shorter.
+pub const SAVE_MS: u32 = 2_000;
 
 impl Session {
     pub const fn new() -> Self {
@@ -48,6 +54,7 @@ impl Session {
             link,
             values: [None; Setting::COUNT],
             changed: 0,
+            unsaved: false,
             queued: 0,
             waiting: None,
             missed: 0,
@@ -73,8 +80,11 @@ impl Session {
     }
 
     /// Changes a setting. It shows at once and is then read back, so a
-    /// refused change does not stay on screen.
+    /// refused change does not stay on screen. Values not on offer are ignored.
     pub fn change(&mut self, setting: Setting, value: u8) {
+        if !setting.values().contains(&value) {
+            return;
+        }
         let current = &mut self.values[setting as usize];
         if current.is_some_and(|current| current != value) {
             *current = Some(value);
@@ -91,6 +101,7 @@ impl Session {
             let bit = 1 << setting as u8;
             if self.changed & bit != 0 {
                 self.changed &= !bit;
+                self.unsaved = true;
                 let read_back = setting.source().0;
                 let index = Query::ALL.iter().position(|&q| q == read_back)?;
                 self.queued |= 1 << index;
@@ -105,6 +116,16 @@ impl Session {
         let query = Query::ALL[index as usize];
         self.waiting = Some(query);
         Some(Step::Ask(query.report()))
+    }
+
+    /// Whether `save` has something to do.
+    pub fn unsaved(&self) -> bool {
+        self.unsaved
+    }
+
+    /// What to send once the changes have ended. It gets no answer.
+    pub fn save(&mut self) -> Option<Report> {
+        core::mem::take(&mut self.unsaved).then_some(SAVE)
     }
 
     /// Takes a frame from the dongle. Returns false for a frame that is not
@@ -262,6 +283,37 @@ pub mod tests {
         });
         assert_eq!(sent, [(0x39, 4), (0x20, 0)]);
         assert_eq!(s.value(Setting::Sidetone), Some(4));
+    }
+
+    #[test]
+    fn changes_are_kept_once_they_end() {
+        let mut s = full();
+        assert_eq!(s.save(), None);
+        for value in [1, 2, 3] {
+            s.change(Setting::Sidetone, value);
+            run(&mut s, |q| Some(reply(q)));
+        }
+        assert!(s.unsaved());
+        assert_eq!(s.save(), Some(SAVE));
+        assert_eq!(s.save(), None);
+    }
+
+    #[test]
+    fn loud_sidetone_is_never_sent() {
+        let mut s = full();
+        for value in 6..=255 {
+            s.change(Setting::Sidetone, value);
+            assert!(s.idle());
+        }
+    }
+
+    #[test]
+    fn a_headset_that_went_away_has_nothing_to_keep() {
+        let mut s = full();
+        s.change(Setting::Sidetone, 4);
+        run(&mut s, |q| Some(reply(q)));
+        s.unplugged();
+        assert_eq!(s.save(), None);
     }
 
     #[test]

@@ -42,6 +42,14 @@ Bluetooth.
 
 ![The popups](docs/popups.png)
 
+**Careful with sidetone:** with the mic pushed in and the volume wheel up, your
+voice can feed back into a loud howl. Pull the mic out and turn the wheel down
+first. NovaGlance goes only up to 5 of 10 and reminds you when you switch it on.
+
+If you change a setting and the headset does not react, change sidetone once in
+SteelSeries' Arctis Companion phone app. On our headset that made it obey the PC
+again; why it had stopped is not known.
+
 On Linux and macOS there is no panel: the same settings are in the menu of the
 tray icon, and the popups use the system's own style on Linux.
 
@@ -178,8 +186,8 @@ GitHub tests every change. To publish a version, set it in `Cargo.toml`,
 that the lock files follow, commit, and push a tag:
 
 ```
-git tag v0.4.0
-git push origin main v0.4.0
+git tag v0.4.1
+git push origin main v0.4.1
 ```
 
 GitHub then builds everything and adds it to a new release.

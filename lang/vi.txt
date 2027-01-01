@@ -8,6 +8,7 @@ on_battery = Dùng pin
 charge_soon = Sạc sớm nhé
 mic = Âm lượng micrô
 sidetone = Nghe giọng mình
+sidetone_tip = Kéo micro ra và giảm âm lượng.
 auto_off = Tắt khi không dùng
 mute_light = Đèn tắt tiếng
 wireless = Chế độ không dây

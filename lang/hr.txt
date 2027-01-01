@@ -8,6 +8,7 @@ on_battery = Na bateriji
 charge_soon = Uskoro napunite
 mic = Glasnoća mikrofona
 sidetone = Vlastiti glas
+sidetone_tip = Izvucite mikrofon i smanjite glasnoću.
 auto_off = Isključi kad miruje
 mute_light = Svjetlo za utišano
 wireless = Bežični način

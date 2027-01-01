@@ -8,6 +8,7 @@ on_battery = Akkukäytössä
 charge_soon = Lataa pian
 mic = Mikrofonin äänenvoimakkuus
 sidetone = Oman äänen kuuntelu
+sidetone_tip = Vedä mikrofoni ulos ja laske ääntä.
 auto_off = Sammuta käyttämättömänä
 mute_light = Mykistysvalo
 wireless = Langaton tila

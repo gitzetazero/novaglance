@@ -56,7 +56,7 @@ use alerts::{Alerts, Notice};
 use charge::Charge;
 use life::Life;
 use protocol::{Query, Setting};
-use session::{Session, Step};
+use session::{SAVE_MS, Session, Step};
 use sound::Sound;
 use update::{Update, Version};
 use view::Text;
@@ -144,6 +144,7 @@ const CHECKED: u32 = WM_APP + 2;
 const TIMER_POLL: usize = 1;
 const TIMER_REPLY: usize = 2;
 const TIMER_SETTLE: usize = 3;
+const TIMER_SAVE: usize = 4;
 
 /// One check takes about half a millisecond of processor time.
 const POLL_MS: u32 = 10_000;
@@ -353,11 +354,27 @@ pub fn change(setting: Setting, value: u8) {
     if before.is_some_and(|before| before != value) {
         Sound::Option(setting, setting.position(value) as u8).play();
     }
+    if let Some(notice) = Notice::about(setting, before, value) {
+        popup::show(notice);
+    }
     let window = APP.window.get();
     if !window.is_null() {
         window::sync(window);
     }
     ask_next();
+    if APP.session.get().unsaved() || !APP.session.get().idle() {
+        set_timer(TIMER_SAVE, SAVE_MS);
+    }
+}
+
+/// Has the headset keep what was changed.
+fn save_settings() {
+    stop_timer(TIMER_SAVE);
+    if let Some(report) = with_session(Session::save)
+        && !APP.commands.send(&report)
+    {
+        interrupted();
+    }
 }
 
 fn ask_next() {
@@ -766,6 +783,7 @@ unsafe extern "system" fn owner_procedure(window: HWND, msg: u32, w: WPARAM, l: 
                 with_session(Session::timed_out);
                 ask_next();
             }
+            TIMER_SAVE => save_settings(),
             _ => {}
         },
         WM_DEVICECHANGE => {
@@ -781,6 +799,7 @@ unsafe extern "system" fn owner_procedure(window: HWND, msg: u32, w: WPARAM, l: 
             return 1;
         }
         WM_DESTROY => {
+            save_settings();
             window::destroy();
             popup::close();
             tray::remove(window);

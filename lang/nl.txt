@@ -8,6 +8,7 @@ on_battery = Op batterij
 charge_soon = Laad snel op
 mic = Microfoonvolume
 sidetone = Eigen stem horen
+sidetone_tip = Trek de microfoon uit, zet volume lager.
 auto_off = Uit bij inactiviteit
 mute_light = Dempingslampje
 wireless = Draadloze modus

@@ -9,6 +9,7 @@ on_battery = על סוללה
 charge_soon = כדאי להטעין בקרוב
 mic = עוצמת מיקרופון
 sidetone = שמיעת הקול שלך
+sidetone_tip = משכו את המיקרופון החוצה והנמיכו את הקול.
 auto_off = כיבוי בחוסר פעילות
 mute_light = נורית השתקה
 wireless = מצב אלחוטי

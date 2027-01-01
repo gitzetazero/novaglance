@@ -9,6 +9,7 @@ on_battery = على البطارية
 charge_soon = اشحنها قريبًا
 mic = مستوى الميكروفون
 sidetone = سماع صوتك
+sidetone_tip = أخرج الميكروفون واخفض مستوى الصوت.
 auto_off = الإيقاف عند الخمول
 mute_light = ضوء كتم الصوت
 wireless = الوضع اللاسلكي

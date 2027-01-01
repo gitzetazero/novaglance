@@ -8,6 +8,7 @@ on_battery = Na baterii
 charge_soon = Brzy nabijte
 mic = Hlasitost mikrofonu
 sidetone = Příposlech
+sidetone_tip = Vysuňte mikrofon a snižte hlasitost.
 auto_off = Vypnout při nečinnosti
 mute_light = Kontrolka ztlumení
 wireless = Bezdrátový režim

@@ -8,6 +8,7 @@ on_battery = Gamit ang baterya
 charge_soon = I-charge agad
 mic = Volume ng mic
 sidetone = Sariling boses
+sidetone_tip = Hilahin ang mic at hinaan ang volume.
 auto_off = I-off kapag di-gamit
 mute_light = Ilaw kapag naka-mute
 wireless = Wireless mode

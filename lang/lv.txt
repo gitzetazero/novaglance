@@ -8,6 +8,7 @@ on_battery = No akumulatora
 charge_soon = Drīz uzlādē
 mic = Mikrofona skaļums
 sidetone = Savas balss dzirdamība
+sidetone_tip = Izvelciet mikrofonu un samaziniet skaļumu.
 auto_off = Izslēgt dīkstāvē
 mute_light = Izslēgta mikrofona gaisma
 wireless = Bezvadu režīms

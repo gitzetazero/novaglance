@@ -8,6 +8,7 @@ on_battery = Akkumulátorról
 charge_soon = Hamarosan töltsd fel
 mic = Mikrofon hangereje
 sidetone = Saját hang
+sidetone_tip = Húzza ki a mikrofont, és halkítsa le.
 auto_off = Kikapcsolás tétlenkor
 mute_light = Némítás fénye
 wireless = Vezeték nélküli mód

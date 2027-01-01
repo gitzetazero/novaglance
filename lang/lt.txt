@@ -8,6 +8,7 @@ on_battery = Naudojama baterija
 charge_soon = Greitai įkraukite
 mic = Mikrofono garsumas
 sidetone = Savo balso girdėjimas
+sidetone_tip = Ištraukite mikrofoną ir pritildykite.
 auto_off = Išjungti nenaudojant
 mute_light = Nutildymo lemputė
 wireless = Belaidis režimas

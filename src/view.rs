@@ -111,6 +111,7 @@ pub fn notice(notice: Notice) -> (Text, Text) {
             return (Text::fill(w.charged, n.into()), Text::new(w.enough_tip));
         }
         Notice::Full => (w.full, Text::new(w.full_tip)),
+        Notice::Sidetone => (w.sidetone, Text::new(w.sidetone_tip)),
         Notice::Update(new) => (w.update, version(new)),
         Notice::UpToDate => (w.latest, version(Version::CURRENT)),
         Notice::NotChecked => (w.check_failed, Text::new(w.later)),

@@ -9,6 +9,7 @@ on_battery = बैटरी पर
 charge_soon = जल्द चार्ज करें
 mic = माइक वॉल्यूम
 sidetone = अपनी आवाज़
+sidetone_tip = माइक बाहर खींचें और आवाज़ कम करें।
 auto_off = खाली रहने पर बंद
 mute_light = म्यूट लाइट
 wireless = वायरलेस मोड

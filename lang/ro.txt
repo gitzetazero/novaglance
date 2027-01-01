@@ -8,6 +8,7 @@ on_battery = Pe baterie
 charge_soon = Încarcă-le curând
 mic = Volum microfon
 sidetone = Vocea proprie
+sidetone_tip = Scoateți microfonul și reduceți volumul.
 auto_off = Oprire la inactivitate
 mute_light = Lumină microfon oprit
 wireless = Mod wireless

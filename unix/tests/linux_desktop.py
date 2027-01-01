@@ -72,6 +72,9 @@ class Headset:
             self.values[command] = value
             self.changes.append((command, value))
             return
+        if command == 0x09:
+            self.changes.append((command, value))
+            return
         self.questions += 1
         answer = bytearray(64)
         answer[0] = command
@@ -218,8 +221,12 @@ def main():
         click("4 / 10", after="Sidetone")
         until("the headset gets the change", lambda: headset.changes == [(0x39, 4)])
         until("the menu follows", says("Sidetone: 4 / 10"))
+        until("the headset keeps it", lambda: headset.changes[1:] == [(0x09, 0)])
+        until("the warning pops up", lambda: [p[:2] for p in popups.shown] ==
+              [("Sidetone", "Pull the mic out and turn the wheel down.")])
+        popups.shown.clear()
         click("Volume limiter")
-        until("the switch works", lambda: headset.changes[1:] == [(0x27, 1)])
+        until("the switch works", lambda: headset.changes[2:3] == [(0x27, 1)])
 
         click("Check for updates")
         until("a new version pops up", lambda: popups.shown ==

@@ -358,7 +358,8 @@ impl Windows {
             Notice::Connected(n) | Notice::Low(n) | Notice::Charging(n) => n,
             Notice::Unplugged(n) | Notice::Enough(n) => n,
             Notice::Full => 100,
-            Notice::Away(_) | Notice::Update(_) | Notice::UpToDate | Notice::NotChecked => 0,
+            Notice::Away(_) | Notice::Sidetone => 0,
+            Notice::Update(_) | Notice::UpToDate | Notice::NotChecked => 0,
         };
         let picture = image(&icon::plain(battery, 0x9CF1EA, 88), 88, 44.0);
         let place = NSRect::new(NSPoint::new(18.0, 20.0), NSSize::new(44.0, 44.0));

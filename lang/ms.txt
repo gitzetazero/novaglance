@@ -8,6 +8,7 @@ on_battery = Guna bateri
 charge_soon = Cas segera
 mic = Kelantangan mikrofon
 sidetone = Suara sendiri
+sidetone_tip = Tarik mikrofon keluar, perlahankan suara.
 auto_off = Tutup apabila melahu
 mute_light = Lampu senyap
 wireless = Mod wayarles

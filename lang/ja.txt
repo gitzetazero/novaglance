@@ -9,6 +9,7 @@ on_battery = バッテリー駆動
 charge_soon = 早めに充電してください
 mic = マイク音量
 sidetone = サイドトーン
+sidetone_tip = マイクを引き出し、音量を下げてください。
 auto_off = 未使用時に電源オフ
 mute_light = ミュートライト
 wireless = ワイヤレスモード

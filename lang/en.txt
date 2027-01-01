@@ -8,6 +8,7 @@ on_battery = On battery
 charge_soon = Charge it soon
 mic = Mic volume
 sidetone = Sidetone
+sidetone_tip = Pull the mic out and turn the wheel down.
 auto_off = Turn off when idle
 mute_light = Mute light
 wireless = Wireless mode

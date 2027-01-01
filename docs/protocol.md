@@ -18,8 +18,8 @@ Replies keep stale bytes from earlier
 replies after their own fields, so only the listed offsets may be read. Other
 programs' replies can arrive on the same handle and must be skipped.
 
-Settings are changed with `00`, a command and the value. All six were tested on
-the real headset by changing, reading back and restoring:
+Settings are changed with `00`, a command and the value. Reading a value back
+only shows what the dongle stored, not what the headset does:
 
 | Command | Setting | Values |
 |---|---|---|
@@ -30,7 +30,21 @@ the real headset by changing, reading back and restoring:
 | `35` | Wireless mode | 0 range, 1 speed |
 | `27` | Volume limiter | 0, 1 |
 
-NovaGlance sends nothing else.
+| `09` | Save | none |
+
+NovaGlance offers sidetone only up to 5. With the mic pushed in and the volume
+wheel at its maximum, 10 howled painfully on a real headset.
+
+Without `09` a change works at once but is lost when the headset is switched
+off. NovaGlance sends it 2 seconds after the last change, and sends nothing else.
+
+Checked by ear and eye on a real Nova 5 (dongle 1.10, headset 1.7) on
+2027-01-01: sidetone, the mute light, and that `35` restarts the headset after
+about 4 seconds. Mic volume, auto-off and the limiter were only read back.
+
+On that day the headset at first ignored every command, although the dongle
+stored them. Restarting both did not help. It began to obey after sidetone was
+changed once in the Arctis Companion phone app. Why is not known.
 
 ## Charging
 

@@ -70,7 +70,11 @@ pub fn show(notice: Notice) {
     state.notice = notice;
     state.animated = paint::animations_wanted();
     let (from, to) = match notice {
-        Notice::Away(_) | Notice::Update(_) | Notice::UpToDate | Notice::NotChecked => (0.0, 0.0),
+        Notice::Away(_)
+        | Notice::Sidetone
+        | Notice::Update(_)
+        | Notice::UpToDate
+        | Notice::NotChecked => (0.0, 0.0),
         // Draining down to what is left; filling up for the others.
         Notice::Low(battery) => (100.0, battery as f32),
         Notice::Connected(battery) | Notice::Charging(battery) | Notice::Enough(battery) => {
@@ -242,7 +246,7 @@ fn draw_notice(p: &mut Picture, c: &Scheme, notice: Notice, level: f32) {
     p.mirrored = lang::now().rtl;
     let (headline, detail) = view::notice(notice);
     let (card, ink, charge) = match notice {
-        Notice::Low(_) => (c.error_container, c.on_error_container, c.error),
+        Notice::Low(_) | Notice::Sidetone => (c.error_container, c.on_error_container, c.error),
         Notice::Away(_) | Notice::NotChecked => (c.container, c.on_surface, c.primary),
         _ => (c.primary_container, c.on_primary_container, c.primary),
     };
@@ -252,7 +256,8 @@ fn draw_notice(p: &mut Picture, c: &Scheme, notice: Notice, level: f32) {
     } else {
         let logo = Logo {
             size: 44.0,
-            battery: (!matches!(notice, Notice::Away(_)) && !notice.is_update()).then_some(level),
+            battery: (!matches!(notice, Notice::Away(_) | Notice::Sidetone) && !notice.is_update())
+                .then_some(level),
             cups: logo::WIDE,
             frame: ink,
             charge,
@@ -287,6 +292,7 @@ pub mod tests {
             Notice::Unplugged(64),
             Notice::Enough(80),
             Notice::Full,
+            Notice::Sidetone,
             Notice::Update(Version(0x0A0A0A)),
             Notice::UpToDate,
             Notice::NotChecked,

@@ -8,6 +8,7 @@ on_battery = Amb bateria
 charge_soon = Carrega'ls aviat
 mic = Volum del micro
 sidetone = Retorn de veu
+sidetone_tip = Treu el micro i abaixa la roda de volum.
 auto_off = Apaga si no s'usen
 mute_light = Llum de silenci
 wireless = Mode sense fil

@@ -9,6 +9,7 @@ on_battery = 使用电池
 charge_soon = 请尽快充电
 mic = 麦克风音量
 sidetone = 侧音
+sidetone_tip = 请拉出麦克风并调低音量。
 auto_off = 闲置时关机
 mute_light = 静音指示灯
 wireless = 无线模式

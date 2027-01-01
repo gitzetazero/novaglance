@@ -8,6 +8,7 @@ on_battery = Na baterii
 charge_soon = Wkrótce naładuj
 mic = Głośność mikrofonu
 sidetone = Odsłuch własny
+sidetone_tip = Wysuń mikrofon i zmniejsz głośność.
 auto_off = Wyłącz przy bezczynności
 mute_light = Lampka wyciszenia
 wireless = Tryb bezprzewodowy

@@ -9,7 +9,7 @@ use crate::charge::Charge;
 use crate::lang;
 use crate::life::Life;
 use crate::protocol::{Query, Report, Setting};
-use crate::session::{Link, Session, Step};
+use crate::session::{Link, SAVE_MS, Session, Step};
 use crate::sound::Sound;
 use crate::update::{self, Update, Version};
 
@@ -109,6 +109,8 @@ pub struct Core<U: Usb, S: Screen> {
     update_asked: bool,
     /// When to look for one next.
     next_check: Instant,
+    /// When to have the headset keep what was changed.
+    save_at: Option<Instant>,
 }
 
 impl<U: Usb, S: Screen> Core<U, S> {
@@ -127,20 +129,26 @@ impl<U: Usb, S: Screen> Core<U, S> {
             everything: true,
             update_asked: false,
             next_check: Instant::now() + Duration::from_millis(update::FIRST_MS),
+            save_at: None,
         }
     }
 
     pub fn run(mut self, inbox: &Receiver<Message>) {
         let mut next = Instant::now() + self.refresh();
         loop {
-            let wait = next.saturating_duration_since(Instant::now());
+            let due = self.save_at.map_or(next, |at| at.min(next));
+            let wait = due.saturating_duration_since(Instant::now());
             match inbox.recv_timeout(wait) {
-                Ok(Message::Quit) | Err(RecvTimeoutError::Disconnected) => return,
+                Ok(Message::Quit) | Err(RecvTimeoutError::Disconnected) => {
+                    self.save_settings();
+                    return;
+                }
                 Ok(Message::News) => {
                     self.everything = true;
                     next = next.min(Instant::now() + SETTLE);
                 }
                 Ok(message) => next = Instant::now() + self.handle(message),
+                Err(RecvTimeoutError::Timeout) if due < next => self.save_settings(),
                 Err(RecvTimeoutError::Timeout) => {
                     next = Instant::now() + self.refresh();
                     self.check_daily();
@@ -159,7 +167,14 @@ impl<U: Usb, S: Screen> Core<U, S> {
                     let position = setting.position(value) as u8;
                     self.screen.play(Sound::Option(setting, position));
                 }
-                return self.talk();
+                if let Some(notice) = Notice::about(setting, before, value) {
+                    self.screen.popup(notice);
+                }
+                let wait = self.talk();
+                if self.state.session.unsaved() {
+                    self.save_at = Some(Instant::now() + Duration::from_millis(SAVE_MS.into()));
+                }
+                return wait;
             }
             Message::Language(choice) => {
                 if choice != self.state.language {
@@ -194,6 +209,15 @@ impl<U: Usb, S: Screen> Core<U, S> {
             Message::News | Message::Quit => {}
         }
         self.refresh()
+    }
+
+    /// Has the headset keep what was changed. If the dongle is gone, the next
+    /// check finds out.
+    fn save_settings(&mut self) {
+        self.save_at = None;
+        if let (Some(report), Some(dongle)) = (self.state.session.save(), &mut self.dongle) {
+            let _ = dongle.send(&report);
+        }
     }
 
     fn look_for_update(&mut self) {
@@ -442,6 +466,30 @@ mod tests {
         assert_eq!(headset.0.lock().unwrap().changes, [(0x39, 4)]);
         assert_eq!(value(&core, Setting::Sidetone), Some(4));
         assert_eq!(core.screen.sounds, [Sound::Option(Setting::Sidetone, 4)]);
+        assert_eq!(core.screen.popups, [Notice::Sidetone]);
+    }
+
+    #[test]
+    fn saves_once_after_the_last_change() {
+        let (headset, core) = start();
+        let (send, inbox) = channel();
+        for value in [3, 4] {
+            send.send(Message::Change(Setting::Sidetone, value))
+                .unwrap();
+        }
+        let running = std::thread::spawn(move || {
+            core.run(&inbox);
+        });
+        let changes = || headset.0.lock().unwrap().changes.clone();
+        std::thread::sleep(Duration::from_millis(u64::from(SAVE_MS) / 2));
+        assert_eq!(changes(), [(0x39, 3), (0x39, 4)]);
+        std::thread::sleep(Duration::from_millis(u64::from(SAVE_MS)));
+        assert_eq!(changes(), [(0x39, 3), (0x39, 4), (0x09, 0)]);
+        // Quitting does not wait.
+        send.send(Message::Change(Setting::Limiter, 1)).unwrap();
+        send.send(Message::Quit).unwrap();
+        running.join().unwrap();
+        assert_eq!(changes()[3..], [(0x27, 1), (0x09, 0)]);
     }
 
     #[test]

@@ -8,6 +8,7 @@ on_battery = Pilde
 charge_soon = Yakında şarj et
 mic = Mikrofon sesi
 sidetone = Kendi sesini duyma
+sidetone_tip = Mikrofonu çıkarın ve sesi kısın.
 auto_off = Boştayken kapat
 mute_light = Sessiz ışığı
 wireless = Kablosuz modu

@@ -8,6 +8,7 @@ on_battery = Akkubetrieb
 charge_soon = Bald aufladen
 mic = Mikrofonlautstärke
 sidetone = Mithörton
+sidetone_tip = Mikro herausziehen, Lautstärke senken.
 auto_off = Bei Inaktivität ausschalten
 mute_light = Stummschaltlicht
 wireless = Funkmodus

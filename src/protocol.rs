@@ -6,6 +6,14 @@
 pub const REPORT_LEN: usize = 65;
 pub type Report = [u8; REPORT_LEN];
 
+/// Makes the headset keep its settings. Without it, a change is lost when the
+/// headset is switched off.
+pub const SAVE: Report = {
+    let mut report = [0; REPORT_LEN];
+    report[1] = 0x09;
+    report
+};
+
 /// Questions. They change nothing on the headset.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
@@ -82,11 +90,12 @@ impl Setting {
         Setting::Limiter,
     ];
 
-    /// The values the headset takes, lowest first.
+    /// The values on offer, lowest first. The headset takes sidetone up to 10,
+    /// but with the mic pushed in and the volume up that howls painfully.
     pub const fn values(self) -> &'static [u8] {
         match self {
             Setting::Microphone => &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
-            Setting::Sidetone => &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            Setting::Sidetone => &[0, 1, 2, 3, 4, 5],
             Setting::AutoOff => &[0, 1, 5, 10, 15, 30, 45, 60, 75, 90],
             Setting::MuteLight => &[0, 1, 4, 10],
             Setting::Wireless | Setting::Limiter => &[0, 1],
@@ -110,6 +119,8 @@ impl Setting {
         let known = match self {
             // Other programs can set any number of minutes.
             Setting::AutoOff => value <= 90,
+            // Louder than we offer, but it must not be hidden.
+            Setting::Sidetone => value <= 10,
             _ => self.values().contains(&value),
         };
         known.then_some(value)
@@ -219,6 +230,16 @@ mod tests {
         assert_eq!(head(Setting::AutoOff, 45), [0, 0xA3, 45, 0]);
         assert_eq!(head(Setting::MuteLight, 4), [0, 0xAE, 4, 0]);
         assert_eq!(head(Setting::Wireless, 0), [0, 0x35, 0, 0]);
+        assert_eq!(&SAVE[..3], &[0, 0x09, 0]);
+    }
+
+    #[test]
+    fn loud_sidetone_is_shown_but_not_on_offer() {
+        let mut frame = samples::reply(Query::Audio);
+        frame[62] = 10;
+        assert_eq!(Setting::Sidetone.read(&frame), Some(10));
+        assert_eq!(Setting::Sidetone.values().last(), Some(&5));
+        assert_eq!(Setting::Sidetone.position(10), 5);
     }
 
     #[test]

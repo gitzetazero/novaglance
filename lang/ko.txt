@@ -9,6 +9,7 @@ on_battery = 배터리 사용 중
 charge_soon = 곧 충전하세요
 mic = 마이크 음량
 sidetone = 내 목소리 듣기
+sidetone_tip = 마이크를 꺼내고 볼륨을 낮추세요.
 auto_off = 미사용 시 끄기
 mute_light = 음소거 표시등
 wireless = 무선 모드

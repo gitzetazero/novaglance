@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::engine::{Dongle, Frame, Gone, Message, Usb};
-use crate::protocol::{Report, Setting};
+use crate::protocol::{Report, SAVE, Setting};
 
 pub struct Headset {
     pub plugged_in: bool,
@@ -15,7 +15,7 @@ pub struct Headset {
     pub battery: u8,
     /// In the order of `Setting::ALL`.
     pub values: [u8; Setting::COUNT],
-    /// Commands that changed something.
+    /// Commands that changed or saved something.
     pub changes: Vec<(u8, u8)>,
 }
 
@@ -69,6 +69,10 @@ impl Dongle for FakeDongle {
             return Err(Gone);
         }
         let command = report[1];
+        if *report == SAVE {
+            headset.changes.push((command, 0));
+            return Ok(());
+        }
         let changed = Setting::ALL
             .into_iter()
             .position(|setting| setting.report(0)[1] == command);

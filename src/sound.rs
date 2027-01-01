@@ -31,6 +31,7 @@ impl From<Notice> for Sound {
             Notice::Unplugged(_) => Sound::Unplugged,
             Notice::Enough(_) => Sound::Enough,
             Notice::Full => Sound::Full,
+            Notice::Sidetone => Sound::Option(Setting::Sidetone, 1),
             Notice::Update(_) | Notice::UpToDate | Notice::NotChecked => Sound::Update,
         }
     }

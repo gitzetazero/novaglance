@@ -8,6 +8,7 @@ on_battery = Sur batterie
 charge_soon = À recharger bientôt
 mic = Volume du micro
 sidetone = Retour voix
+sidetone_tip = Sortez le micro et baissez la molette.
 auto_off = Arrêt si inactif
 mute_light = Voyant micro coupé
 wireless = Mode sans fil

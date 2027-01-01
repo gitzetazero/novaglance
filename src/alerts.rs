@@ -1,6 +1,6 @@
 //! Decides what is worth a notification.
 
-use crate::protocol::{Power, Radio};
+use crate::protocol::{Power, Radio, Setting};
 use crate::session::Link;
 use crate::update::Version;
 
@@ -18,6 +18,8 @@ pub enum Notice {
     Unplugged(u8),
     Enough(u8),
     Full,
+    /// Sidetone was switched on, which can howl.
+    Sidetone,
     /// There is a newer version of this program.
     Update(Version),
     UpToDate,
@@ -26,6 +28,12 @@ pub enum Notice {
 }
 
 impl Notice {
+    /// What to say about a changed setting.
+    pub fn about(setting: Setting, before: Option<u8>, value: u8) -> Option<Self> {
+        let howls = setting == Setting::Sidetone && before == Some(0) && value > 0;
+        howls.then_some(Notice::Sidetone)
+    }
+
     /// Whether it is about the program, not the headset.
     pub fn is_update(self) -> bool {
         matches!(
@@ -127,6 +135,16 @@ mod tests {
                 alerts.update(Link::Dongle(Radio::Connected { battery, power }))
             })
             .collect()
+    }
+
+    #[test]
+    fn warns_when_sidetone_is_switched_on() {
+        let about = |before, value| Notice::about(Setting::Sidetone, before, value);
+        assert_eq!(about(Some(0), 1), Some(Notice::Sidetone));
+        assert_eq!(about(Some(1), 2), None);
+        assert_eq!(about(Some(1), 0), None);
+        assert_eq!(about(None, 1), None);
+        assert_eq!(Notice::about(Setting::Limiter, Some(0), 1), None);
     }
 
     #[test]

@@ -8,6 +8,7 @@ on_battery = Aku toitel
 charge_soon = Lae varsti
 mic = Mikrofoni helitugevus
 sidetone = Oma hääle kuulmine
+sidetone_tip = Tõmba mikrofon välja ja keera vaiksemaks.
 auto_off = Lülita jõudeolekus välja
 mute_light = Vaigistuse tuli
 wireless = Juhtmevaba režiim

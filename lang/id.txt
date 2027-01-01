@@ -8,6 +8,7 @@ on_battery = Memakai baterai
 charge_soon = Segera isi daya
 mic = Volume mikrofon
 sidetone = Suara sendiri
+sidetone_tip = Tarik mikrofon keluar, kecilkan volume.
 auto_off = Mati saat tidak dipakai
 mute_light = Lampu bisu
 wireless = Mode nirkabel

@@ -8,6 +8,7 @@ on_battery = På batteri
 charge_soon = Lad snart
 mic = Mikrofonvolum
 sidetone = Medhør
+sidetone_tip = Trekk ut mikrofonen og skru ned.
 auto_off = Slå av ved inaktivitet
 mute_light = Lys for dempet mik.
 wireless = Trådløs modus
